@@ -68,7 +68,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
           <div className="min-w-0">
             <p className="text-[13px] font-semibold text-muted">Résultat du mois</p>
             <p
-              className="tabular font-display text-[34px] leading-tight font-extrabold tracking-tight"
+              className="tabular text-[34px] leading-tight font-extrabold tracking-tight"
               style={{ color: s.result >= 0 ? 'var(--income)' : 'var(--danger)' }}
             >
               {s.result > 0 ? '+' : s.result < 0 ? '−' : ''}

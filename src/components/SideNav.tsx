@@ -1,6 +1,5 @@
 import { FileUp, Plus } from 'lucide-react';
 import { Avatar } from '../features/profils/Avatar';
-import { Logo } from './Logo';
 import { activeProfile } from '../store/profiles';
 import { useApp } from '../store/useApp';
 import { ITEMS, type Tab } from './BottomNav';
@@ -20,7 +19,11 @@ export function SideNav({ tab, onTab, onAdd, onProfiles }: Props) {
   return (
     <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] flex-col gap-6 border-r border-line bg-surface px-4 py-6 lg:flex">
       <div className="flex items-center gap-2.5 px-2">
-        <Logo size={26} />
+        <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" className="size-9 rounded-xl" />
+        <span className="text-[15px] leading-tight font-extrabold">
+          Budget
+          <span className="block text-[12px] font-semibold text-muted">& Patrimoine</span>
+        </span>
       </div>
 
       <button type="button" onClick={onAdd} className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-bold text-accent-ink">
