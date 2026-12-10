@@ -1,0 +1,116 @@
+# Brief : Budget & Patrimoine
+
+Version de travail du brief d'origine, avec les décisions prises depuis.
+
+## Objectif
+
+Une PWA mobile-first pour suivre son budget mois par mois et son épargne (livrets, PEA, assurance-vie, crypto). Elle remplace un Google Sheets pénible. D'abord pour un usage perso, peut-être ouverte à d'autres plus tard.
+
+## Principes produit
+
+1. **Simplicité radicale.** Une idée forte par écran, on sait toujours où cliquer.
+2. **Saisie ultra rapide.** Une dépense = taper le montant sur un clavier intégré, puis toucher une catégorie.
+3. **Une page récap**, puis des pages de détail (Budget, Patrimoine, Comptes).
+4. **Plusieurs comptes**, avec une vue d'ensemble. Le mode Couple (comptes joints / partenaire, vue Moi / Couple) est une **option ultérieure**.
+5. **Méthode du tableur** : suivi mensuel, catégories en familles, comparatif revenus / dépenses / résultat, part de chaque catégorie en % des revenus.
+6. **Données à l'utilisateur** : hors-ligne, stockage local, export/import JSON.
+7. **Design FinTech premium**, sans aucun rendu tableur (pas de tableaux en lignes et colonnes).
+
+## Décisions
+
+- Direction visuelle **B « Lumière »** : clair et aéré, anneau de budget, carte patrimoine sombre, barre d'onglets flottante, Plus Jakarta Sans, accent émeraude. Mode sombre automatique.
+- Saisie manuelle. Pas de connexion bancaire pour l'instant (piste : import CSV du relevé, puis éventuellement agrégateur DSP2 avec un petit serveur).
+- Hébergement : GitHub Pages (dépôt public, les données restent sur l'appareil).
+
+## Stack
+
+Vite + React + TypeScript strict, Tailwind CSS v4, lucide-react, Vitest. Stockage local (IndexedDB) derrière une couche `repository` pour pouvoir brancher un backend plus tard. PWA installable (manifeste, hors-ligne, safe areas iOS). Pas de dépendance inutile, pas de `any`.
+
+## Modèle de données
+
+```ts
+type TxType = 'expense' | 'income' | 'saving';
+type Owner = 'me' | 'joint' | 'partner';
+
+interface Transaction {
+  id: string; type: TxType;
+  name: string;            // par défaut = libellé de la catégorie
+  category: string;        // id de sous-catégorie, 'salaire', 'epargne'…
+  amount: number;          // toujours > 0, le signe vient du type
+  date: string;            // YYYY-MM-DD
+  recurring?: boolean;     // « chaque mois » (jamais pour 'saving')
+  targetAccountId?: string;// uniquement pour 'saving'
+  note?: string;
+}
+
+interface Holding { id: string; name: string; quantity: number; costPrice: number; price: number }
+
+interface Account {
+  id: string; name: string; icon: string;
+  kind: 'precaution' | 'invest';
+  owner: Owner;
+  value?: number;          // compte simple (Livret A, LDDS, AV…)
+  goal?: number;           // objectif d'épargne
+  cash?: number;           // compte à lignes : liquidités
+  holdings?: Holding[];    // présent => compte Actions / ETF / Crypto
+}
+```
+
+Le compte courant n'est pas dans `accounts` : son solde est calculé.
+
+## Règles de calcul (`src/lib/finance`, testées)
+
+Pour un mois M :
+
+- R = revenus, D = dépenses, E = épargne (virements vers un compte).
+- Résultat = R − D. Taux d'épargne = Résultat / R (« — » si R = 0).
+- Reste à vivre = R − D − E.
+- Budget consommé = (D + E) / R, borné 0–100 %. Si R = 0 et D + E > 0 : 100 %. Couleur : < 60 % vert, < 85 % orange, sinon rouge.
+- Part d'une catégorie ou d'une famille = montant / R (si R = 0, base = D).
+
+**Récurrentes** : stockées une fois avec leur date de départ, elles apparaissent chaque mois ≥ ce mois, même jour (borné à la fin du mois). Supprimer une récurrente la supprime pour tous les mois (le dire dans l'UI). À venir : édition, pause, date de fin.
+
+**Compte courant** = solde de départ + Σ effets (revenu +, dépense −, épargne −), les récurrentes comptant une fois par mois jusqu'au mois courant. Recaler le solde à la valeur réelle v : solde de départ = v − Σ effets.
+
+**Virement d'épargne** : crée une opération `saving` et crédite le compte cible (liquidités si compte à lignes, sinon valeur). L'annuler fait l'inverse. Jamais vers un compte du partenaire.
+
+**Comptes** : valeur d'un compte simple = `value` ; d'un compte à lignes = liquidités + Σ(quantité × cours). Plus-value d'une ligne = (cours − PRU) × quantité, en % = cours / PRU − 1. Plus-value d'un compte = Σ lignes, en % = plus-value / Σ(quantité × PRU). Vendre une ligne la supprime et ajoute quantité × cours aux liquidités.
+
+**Patrimoine net** = Σ(valeur × part) + compte courant. Part : vue Moi = mes comptes 100 %, joints 50 %, partenaire 0 % ; vue Couple = tout à 100 %. Détail : Épargne de précaution / Investi / Compte courant + plus-value latente en bourse.
+
+## Catégories par défaut
+
+- Revenus : Salaire, Autres revenus.
+- Logement & Charges : Loyer / Prêt, Internet, Charges
+- Alimentation : Supermarché, Restaurants
+- Transports : Assurances, Carburant, Réparations
+- Loisirs & Vacances : Bars / Sorties, Cosmétiques, Vacances, Sport
+- Shopping : Cadeaux, Achats
+- Travail : Notes de frais
+
+À terme modifiables (ajout, renommage, icône, couleur, archivage).
+
+## Écrans
+
+Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
+
+- **Accueil** : mois courant, anneau « Reste à vivre » + budget consommé, Revenus / Dépenses / Épargné, carte Patrimoine net (plus-value, répartition épargne / investi), 4 dernières opérations.
+- **Budget** : navigation de mois (pas dans le futur), comparatif du mois, « Où part l'argent ? » par famille (dépliable), liste des opérations, détail avec modifier / supprimer + Annuler.
+- **Saisie rapide** (+) : feuille modale, modes Dépense / Revenu / Épargne, gros montant + clavier intégré (2 décimales max), date (Aujourd'hui, Hier, libre), « Chaque mois », note, catégories récentes puis toutes. Toucher une catégorie enregistre. Toast « Annuler » ~5 s.
+- **Patrimoine** : total net, plus-value, tuiles Précaution / Investi / Compte courant, groupes de comptes avec barres d'objectif.
+- **Détail d'un compte** : valeur, mise à jour, objectif ; pour un compte à lignes : lignes avec plus-value, Cours, Vendre, Liquidités, Ajouter une ligne.
+- **Compte** : compte courant (recalage), ajout et liste des comptes, export / import / réinitialisation, mode démo.
+
+## Étapes
+
+1. Squelette, calculs testés, design system, mise en ligne automatique ✅
+2. Saisie rapide et sauvegarde locale
+3. Accueil branché sur les vraies données et écran Budget
+4. Patrimoine, comptes et détail des lignes
+5. Vue annuelle et graphiques (anneau des dépenses, évolution mensuelle)
+6. App installable, export / import JSON, onboarding (démo ou vide)
+7. Options : mode Couple, budgets par catégorie, objectifs, import CSV du relevé bancaire
+
+## Backlog (plus tard)
+
+Historique du patrimoine et courbe, plafonds par catégorie, objectifs d'épargne, catégories personnalisables, recherche et filtres, import CSV avec règles de catégorisation, plusieurs comptes courants, cours en direct (ETF / crypto), synchro multi-appareils, code PIN, rappels, multi-devises.
