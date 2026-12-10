@@ -83,7 +83,7 @@ export function App() {
   );
 
   if (data === undefined) return null; // chargement (quelques millisecondes)
-  if (data === null) return <Welcome />;
+  if (data === null) return <Welcome onImport={() => setPanel({ kind: 'import' })} />;
 
   const accountOf = (id: string) => data.accounts.find((a) => a.id === id);
 

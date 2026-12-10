@@ -2,16 +2,19 @@ import { monthSummary } from './budget';
 import { sum } from './money';
 import { addMonths, monthOf } from './months';
 import { transactionsForMonth } from './recurring';
-import type { Month, Transaction } from './types';
+import { SHIFTABLE_INCOME, type IncomeShift, type Month, type Transaction } from './types';
 
 /**
  * Bilan d'un mois : l'app s'ouvre en fin de mois pour regarder le mois écoulé.
  * Tout se calcule à partir des opérations (récurrentes comprises).
  */
 
-/** Dernier mois (≤ mois en cours) qui contient au moins une opération ; sinon le mois en cours. */
+/**
+ * Mois ouvert par défaut : le mois écoulé (c'est lui qu'on regarde pour faire le bilan),
+ * sinon le dernier mois qui a des opérations, sinon le mois en cours.
+ */
 export function defaultReviewMonth(txs: readonly Transaction[], current: Month): Month {
-  for (let i = 0; i < 24; i++) {
+  for (let i = 1; i < 24; i++) {
     const m = addMonths(current, -i);
     if (transactionsForMonth(txs, m).length > 0) return m;
   }
@@ -66,6 +69,26 @@ export function averageExpenses(txs: readonly Transaction[], month: Month, count
   const points = monthlyTrend(txs, addMonths(month, -1), count).filter((p) => !p.empty && !p.partial);
   if (points.length === 0) return null;
   return Math.round((sum(points.map((p) => p.expenses)) / points.length) * 100) / 100;
+}
+
+/** Le réglage « mois du salaire » s'applique-t-il à cette opération ? */
+export function shouldCountNextMonth(tx: Pick<Transaction, 'type' | 'category' | 'date'>, shift: IncomeShift | undefined): boolean {
+  return (
+    !!shift?.enabled &&
+    tx.type === 'income' &&
+    (SHIFTABLE_INCOME as readonly string[]).includes(tx.category) &&
+    Number(tx.date.slice(8, 10)) >= shift.fromDay
+  );
+}
+
+/** Applique le réglage à une opération (ajoute ou retire le décalage). */
+export function withIncomeShift<T extends Transaction>(tx: T, shift: IncomeShift | undefined): T {
+  const next = shouldCountNextMonth(tx, shift);
+  if (next === !!tx.countsNextMonth) return tx;
+  const copy = { ...tx };
+  if (next) copy.countsNextMonth = true;
+  else delete copy.countsNextMonth;
+  return copy;
 }
 
 /** Dépenses (nettes des remboursements) du 1er au jour `day` inclus. */

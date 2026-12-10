@@ -29,6 +29,8 @@ export interface Transaction {
   importId?: string;
   /** Importée sans modifier le solde du compte d'épargne visé (solde déjà à jour). */
   skipBalance?: boolean;
+  /** Revenu reçu en fin de mois qui sert au mois suivant (salaire du 27 octobre → budget de novembre). */
+  countsNextMonth?: boolean;
 }
 
 /** Ligne d'un compte-titres (action, ETF, crypto). */
@@ -80,3 +82,12 @@ export interface AccountOp {
   /** « Vinci », « Is.msci Wld… », « Virement depuis le compte courant ». */
   label: string;
 }
+
+/** Réglage « mois du salaire » : les revenus réguliers reçus à partir de `fromDay` comptent pour le mois suivant. */
+export interface IncomeShift {
+  enabled: boolean;
+  fromDay: number;
+}
+
+/** Catégories de revenus concernées par le décalage (pas les remboursements ni les revenus ponctuels). */
+export const SHIFTABLE_INCOME = ['salaire', 'aides'] as const;

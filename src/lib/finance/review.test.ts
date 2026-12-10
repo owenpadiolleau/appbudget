@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   averageExpenses,
+  checkingEffectsUntil,
+  monthSummary,
+  shouldCountNextMonth,
+  transactionsForMonth,
+  withIncomeShift,
   categoryChanges,
   defaultReviewMonth,
   expensesUntilDay,
@@ -31,9 +36,11 @@ const txs: Transaction[] = [
 ];
 
 describe('bilan du mois', () => {
-  it('ouvre sur le dernier mois avec des opérations', () => {
+  it('ouvre sur le mois écoulé, sinon le mois en cours', () => {
     expect(defaultReviewMonth(txs, '2026-12')).toBe('2026-11');
     expect(defaultReviewMonth([], '2026-12')).toBe('2026-12');
+    expect(defaultReviewMonth([...txs, tx('2026-12-02', 10)], '2026-12')).toBe('2026-11');
+    expect(defaultReviewMonth([tx('2026-12-02', 10)], '2026-12')).toBe('2026-12');
   });
   it('donne la tendance des derniers mois', () => {
     const t = monthlyTrend(txs, '2026-11', 4);
@@ -65,5 +72,28 @@ describe('bilan du mois', () => {
   });
   it('plus grosses dépenses', () => {
     expect(largestExpenses(txs, '2026-11', 1).map((t) => t.amount)).toEqual([300]);
+  });
+});
+
+describe('mois du salaire', () => {
+  const shift = { enabled: true, fromDay: 20 };
+  it('compte le salaire de fin de mois dans le mois suivant', () => {
+    const salary = withIncomeShift(tx('2026-10-27', 1500, 'salaire', 'income'), shift);
+    expect(salary.countsNextMonth).toBe(true);
+    expect(monthSummary([salary], '2026-10').income).toBe(0);
+    expect(monthSummary([salary], '2026-11').income).toBe(1500);
+  });
+  it('ne touche pas aux remboursements, aux revenus du début de mois, ni sans réglage', () => {
+    expect(shouldCountNextMonth(tx('2026-10-27', 30, 'remboursement', 'income'), shift)).toBe(false);
+    expect(shouldCountNextMonth(tx('2026-10-05', 1500, 'salaire', 'income'), shift)).toBe(false);
+    expect(shouldCountNextMonth(tx('2026-10-27', 1500, 'salaire', 'income'), { enabled: false, fromDay: 20 })).toBe(false);
+    const shifted = { ...tx('2026-10-27', 1500, 'salaire', 'income'), countsNextMonth: true };
+    expect(withIncomeShift(shifted, undefined).countsNextMonth).toBeUndefined();
+  });
+  it('décale aussi chaque mois un salaire récurrent, sans changer le solde du compte courant', () => {
+    const rec = { ...tx('2026-10-27', 1500, 'salaire', 'income'), recurring: true, countsNextMonth: true };
+    expect(transactionsForMonth([rec], '2026-12')[0]?.date).toBe('2026-11-27');
+    expect(transactionsForMonth([rec], '2026-10')).toEqual([]);
+    expect(checkingEffectsUntil([rec], '2026-11-30')).toBe(3000);
   });
 });

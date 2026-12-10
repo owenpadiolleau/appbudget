@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, ChevronRight, CircleDashed, Lightbulb } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ChevronRight, CircleDashed, Lightbulb, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { Tab } from '../../components/BottomNav';
 import { Card } from '../../components/ui/Card';
@@ -29,6 +29,7 @@ import { MonthSwitcher } from '../budget/MonthSwitcher';
 import { Avatar } from '../profils/Avatar';
 import { activeProfile } from '../../store/profiles';
 import { useApp } from '../../store/useApp';
+import { backupDue } from '../../store/backup';
 
 interface Props {
   data: AppData;
@@ -138,6 +139,23 @@ export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx, onOpenBudget,
           </button>
         </div>
       </header>
+
+      {backupDue(data) && (
+        <button
+          type="button"
+          onClick={() => onNavigate('compte')}
+          className="press rise flex items-center gap-3 rounded-card bg-surface p-4 text-left shadow-card"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-warn">
+            <ShieldCheck size={20} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-bold">{data.lastBackupAt ? 'Ta dernière sauvegarde date de plus d’un mois' : 'Pense à sauvegarder tes données'}</span>
+            <span className="block text-[12px] text-muted">Elles ne sont que sur cet appareil. Une sauvegarde chiffrée prend 10 secondes.</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
+        </button>
+      )}
 
       <div className="rise">
         <MonthSwitcher month={month} max={now} onChange={setMonth} />

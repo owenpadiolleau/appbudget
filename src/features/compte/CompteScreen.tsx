@@ -1,15 +1,15 @@
-import { ChevronRight, Database, Download, FileUp, Palette, Upload, Wand2, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ChevronRight, Database, FileUp, Palette, Wand2, X } from 'lucide-react';
+import { useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Segmented } from '../../components/ui/Segmented';
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../../lib/theme';
 import { findCategory } from '../../data/categories';
 import { removeRule } from '../../store/actions';
-import { backupFileName, parseBackup, serializeBackup } from '../../store/backup';
 import { useApp } from '../../store/useApp';
 import { activeProfile } from '../../store/profiles';
 import { Avatar } from '../profils/Avatar';
-import type { AppData } from '../../store/types';
+import { BackupPanel } from './BackupPanel';
+import { IncomeShiftCard } from './IncomeShiftCard';
 
 const THEMES = [
   { id: 'light', label: 'Clair' },
@@ -25,23 +25,9 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
   const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice());
   const [confirm, setConfirm] = useState(false);
   const apply = useApp((s) => s.apply);
-  const restoreInput = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState<AppData | null>(null);
-  const [backupMsg, setBackupMsg] = useState('');
   const [showRules, setShowRules] = useState(false);
   const rules = data?.rules ?? [];
   const ruleTarget = (id: string | undefined) => data?.accounts.find((a) => a.id === id)?.name;
-
-  const download = () => {
-    if (!data) return;
-    const url = URL.createObjectURL(new Blob([serializeBackup(data)], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = backupFileName();
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setBackupMsg('Sauvegarde téléchargée. Garde-la dans tes fichiers ou ton Drive.');
-  };
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -115,6 +101,8 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
         </Card>
       )}
 
+      {data && data.mode !== 'demo' && <IncomeShiftCard data={data} />}
+
       <Card className="rise flex flex-col gap-3 p-5">
         <h2 className="flex items-center gap-2 text-[15px] font-extrabold">
           <Palette size={18} aria-hidden="true" /> Apparence
@@ -140,60 +128,7 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
             ? 'Tu utilises les données d’exemple. Efface-les pour démarrer avec tes vraies données.'
             : 'Tes données sont enregistrées sur cet appareil uniquement. Fais une sauvegarde de temps en temps, ou pour passer du téléphone à l’ordi.'}
         </p>
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={download} className="press flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 text-[13px] font-bold">
-            <Download size={16} aria-hidden="true" /> Sauvegarder
-          </button>
-          <button
-            type="button"
-            onClick={() => restoreInput.current?.click()}
-            className="press flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 text-[13px] font-bold"
-          >
-            <Upload size={16} aria-hidden="true" /> Restaurer
-          </button>
-        </div>
-        <input
-          ref={restoreInput}
-          type="file"
-          accept=".json,application/json"
-          className="hidden"
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (!f) return;
-            try {
-              setPending(parseBackup(await f.text()));
-              setBackupMsg('');
-            } catch (err) {
-              setBackupMsg(err instanceof Error ? err.message : 'Fichier illisible.');
-            }
-          }}
-        />
-        {pending && (
-          <div className="flex flex-col gap-2 rounded-2xl bg-surface-2 p-3">
-            <p className="text-[13px]">
-              Remplacer tes données actuelles par cette sauvegarde ({pending.transactions.length} opérations, {pending.accounts.length} comptes) ?
-            </p>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setPending(null)} className="press min-h-10 flex-1 rounded-2xl bg-surface text-[13px] font-bold">
-                Annuler
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = pending;
-                  apply(() => next);
-                  setPending(null);
-                  setBackupMsg('Sauvegarde restaurée.');
-                }}
-                className="press min-h-10 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-white"
-              >
-                Remplacer
-              </button>
-            </div>
-          </div>
-        )}
-        {backupMsg && <p className="text-[12px] font-semibold text-muted">{backupMsg}</p>}
+        {data && data.mode !== 'demo' && <BackupPanel data={data} />}
         {confirm ? (
           <div className="flex gap-2">
             <button type="button" onClick={() => setConfirm(false)} className="press min-h-11 flex-1 rounded-2xl bg-surface-2 text-[13px] font-bold">

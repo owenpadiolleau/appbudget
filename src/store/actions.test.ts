@@ -13,6 +13,7 @@ import {
   upsertHolding,
   upsertRule,
   removeRule,
+  setIncomeShift,
 } from './actions';
 import { emptyData, type AppData } from './types';
 
@@ -128,5 +129,16 @@ describe('règles apprises', () => {
     expect(d.rules?.map((r) => `${r.direction}:${r.category}`)).toEqual(['out:achats', 'in:aides']);
     d = removeRule(d, 'ACME', 'in');
     expect(d.rules?.map((r) => r.category)).toEqual(['achats']);
+  });
+});
+
+describe('mois du salaire', () => {
+  it('s’applique aux opérations déjà enregistrées, et se retire', () => {
+    const salary: Transaction = { id: 's', type: 'income', name: 'Salaire', category: 'salaire', amount: 1500, date: '2026-10-27' };
+    let d = addTransaction(emptyData(), salary);
+    d = setIncomeShift(d, { enabled: true, fromDay: 25 });
+    expect(d.transactions[0]?.countsNextMonth).toBe(true);
+    d = setIncomeShift(d, { enabled: false, fromDay: 25 });
+    expect(d.transactions[0]?.countsNextMonth).toBeUndefined();
   });
 });

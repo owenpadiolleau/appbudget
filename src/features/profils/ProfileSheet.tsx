@@ -2,7 +2,7 @@ import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Field } from '../../components/ui/Field';
 import { Sheet } from '../../components/ui/Sheet';
-import type { Profile } from '../../store/profiles';
+import { PROFILE_EMOJIS, type Profile } from '../../store/profiles';
 import { useApp } from '../../store/useApp';
 import { Avatar } from './Avatar';
 
@@ -13,10 +13,28 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
   const { profiles, activeId } = useApp((s) => s.profiles);
   const switchProfile = useApp((s) => s.switchProfile);
   const addProfile = useApp((s) => s.addProfile);
-  const renameProfile = useApp((s) => s.renameProfile);
+  const editProfile = useApp((s) => s.editProfile);
   const deleteProfile = useApp((s) => s.deleteProfile);
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
   const [name, setName] = useState('');
+  const [emoji, setEmoji] = useState<string>(PROFILE_EMOJIS[1]);
+  const emojiPicker = (
+    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Avatar">
+      {PROFILE_EMOJIS.map((e) => (
+        <button
+          key={e}
+          type="button"
+          role="radio"
+          aria-checked={emoji === e}
+          aria-label={`Avatar ${e}`}
+          onClick={() => setEmoji(e)}
+          className={`press flex size-10 items-center justify-center rounded-full text-[20px] ${emoji === e ? 'bg-selected' : 'bg-surface-2'}`}
+        >
+          {e}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <Sheet label="Profils" onClose={onClose}>
@@ -48,6 +66,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
                       aria-label={`Modifier ${p.name}`}
                       onClick={() => {
                         setName(p.name);
+                        setEmoji(p.emoji ?? PROFILE_EMOJIS[0]);
                         setMode({ kind: 'edit', profile: p, confirmDelete: false });
                       }}
                       className="press flex size-10 items-center justify-center rounded-full text-muted"
@@ -62,6 +81,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={() => {
                 setName('');
+                setEmoji(PROFILE_EMOJIS[(profiles.length + 1) % PROFILE_EMOJIS.length]!);
                 setMode({ kind: 'add' });
               }}
               className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-bold text-white"
@@ -78,10 +98,11 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
               e.preventDefault();
               if (!name.trim()) return;
               onClose();
-              void addProfile(name);
+              void addProfile(name, emoji);
             }}
           >
             <Field label="Prénom" value={name} onChange={setName} placeholder="Maya" autoFocus maxLength={24} />
+            {emojiPicker}
             <p className="text-[12px] text-muted">Le nouveau profil démarre vide : il aura son propre budget et ses comptes.</p>
             <div className="flex gap-2">
               <button type="button" onClick={() => setMode({ kind: 'list' })} className="press min-h-12 flex-1 rounded-2xl bg-surface-2 text-[14px] font-bold">
@@ -99,11 +120,12 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
             className="flex flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault();
-              renameProfile(mode.profile.id, name);
+              editProfile(mode.profile.id, { name, emoji });
               setMode({ kind: 'list' });
             }}
           >
             <Field label="Prénom" value={name} onChange={setName} autoFocus maxLength={24} />
+            {emojiPicker}
             <div className="flex gap-2">
               <button type="button" onClick={() => setMode({ kind: 'list' })} className="press min-h-12 flex-1 rounded-2xl bg-surface-2 text-[14px] font-bold">
                 Annuler

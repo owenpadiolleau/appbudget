@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeProfile, addProfile, dataKey, defaultIndex, removeProfile, renameProfile, switchProfile } from './profiles';
+import { activeProfile, addProfile, dataKey, defaultIndex, isFreshIndex, removeProfile, renameProfile, setupProfiles, switchProfile, updateProfile } from './profiles';
 
 describe('profils', () => {
   it('garde la clé historique pour le premier profil', () => {
@@ -19,5 +19,23 @@ describe('profils', () => {
     i = removeProfile(i, 'default');
     expect(i.activeId).toBe('m');
     expect(removeProfile(i, 'm')).toBe(i);
+  });
+});
+
+describe('parcours de départ', () => {
+  it('reconnaît un premier lancement', () => {
+    expect(isFreshIndex(defaultIndex())).toBe(true);
+    expect(isFreshIndex(renameProfile(defaultIndex(), 'default', 'Owen'))).toBe(false);
+  });
+  it('crée les profils, le premier reprend le profil par défaut', () => {
+    let n = 0;
+    const i = setupProfiles([{ name: 'Owen', emoji: '🦊' }, { name: ' ' }, { name: 'Maya', emoji: '🐼' }], () => `p${n++}`);
+    expect(i.profiles.map((p) => [p.id, p.name, p.emoji])).toEqual([['default', 'Owen', '🦊'], ['p0', 'Maya', '🐼']]);
+    expect(i.activeId).toBe('default');
+    expect(() => setupProfiles([{ name: '' }], () => 'x')).toThrow();
+  });
+  it('change l’avatar sans perdre le nom', () => {
+    const i = updateProfile(defaultIndex(), 'default', { emoji: '🐻', name: '  ' });
+    expect(activeProfile(i)).toMatchObject({ name: 'Moi', emoji: '🐻' });
   });
 });
