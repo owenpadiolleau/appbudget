@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+import type { Account, Transaction } from '../finance';
+import {
+  answerQuestion,
+  categorize,
+  displayName,
+  holderTokens,
+  merchantKey,
+  parseAmountText,
+  parseCsvStatement,
+  parseOfxStatement,
+  parseShortDate,
+  parseStatementLines,
+  planImport,
+  questionsFor,
+  ruleFrom,
+  toTransactions,
+  type CategorizeContext,
+  type Line,
+  type RawOp,
+} from '.';
+
+// Relevé entièrement fictif, mis en page comme un PDF (colonnes Débit ≈ 448, Crédit ≈ 531).
+let y = 800;
+const L = (...segs: [number, string, number?][]): Line => {
+  y -= 12;
+  return { page: 1, y, segments: segs.map(([x, text, w]) => ({ x, x2: x + (w ?? text.length * 5), text })) };
+};
+const debit = (s: string): [number, string, number] => [459 - s.length * 5, s, s.length * 5];
+const credit = (s: string): [number, string, number] => [544 - s.length * 5, s, s.length * 5];
+
+const fakePdf: Line[] = [
+  L([388, "Date d'arrêté : 26 Janvier 2027"]),
+  L([14, 'M. Dupont Jean - Compte Chèque n° 12345678901']),
+  L([20, 'Date'], [79, 'Libellé des opérations'], [437, 'Débit', 22], [519, 'Crédit', 25]),
+  L([206, 'Ancien solde créditeur au 26.12.2026'], credit('100,00')),
+  L([6, '004512'], [19, '28.12'], [50, '28.12'], [79, 'Carte'], [117, 'X1234 Carrefour Market Lyon 27/12'], debit('12,50')),
+  L([19, '02.01'], [50, '02.01'], [79, 'Virement'], [123, 'Vir Inst de Acme Sas'], credit('1 500,00'), [551, '¨', 9]),
+  L([19, '03.01'], [50, '03.01'], [79, 'Prlv'], [114, 'Free Mobile'], debit('19,99')),
+  L([79, 'Mandat 00ABC FR12ZZZ Core']),
+  L([355, 'Solde au 03.01.27'], [514, '+ 1 567,51', 46]),
+  L([19, '04.01'], [50, '04.01'], [79, 'Virement'], [123, 'Web M. Dupont Jean'], debit('1 000,00')),
+  L([19, '05.01'], [50, '05.01'], [79, 'Virement'], [123, 'Wero de Mme Alice Martin'], credit('20,00')),
+  L([289, 'Total des opérations'], debit('1 032,49'), credit('1 520,00')),
+  L([198, 'Nouveau solde créditeur au 26.01.2027'], credit('587,51')),
+  L([271, 'Page 1 / 1']),
+];
+
+describe('lecture des montants et dates', () => {
+  it('lit les montants français', () => {
+    expect(parseAmountText('1 373,44')).toBe(1373.44);
+    expect(parseAmountText('- 0,05')).toBe(-0.05);
+    expect(parseAmountText('964,11')).toBe(964.11);
+    expect(parseAmountText('Solde')).toBeNull();
+  });
+  it("déduit l'année depuis la date d'arrêté", () => {
+    expect(parseShortDate('28.12', '2027-01-26')).toBe('2026-12-28');
+    expect(parseShortDate('02.01', '2027-01-26')).toBe('2027-01-02');
+    expect(parseShortDate('02/01/2025', undefined)).toBe('2025-01-02');
+  });
+});
+
+describe('relevé PDF', () => {
+  const st = parseStatementLines(fakePdf);
+  it('lit les opérations, leur sens et les détails', () => {
+    expect(st.ops.map((o) => o.amount)).toEqual([-12.5, 1500, -19.99, -1000, 20]);
+    expect(st.ops[0]).toMatchObject({ date: '2026-12-28', label: 'Carte X1234 Carrefour Market Lyon 27/12' });
+    expect(st.ops[2]!.details).toEqual(['Mandat 00ABC FR12ZZZ Core']);
+    expect(st.ops[1]!.details).toEqual([]);
+  });
+  it('lit titulaire, numéro, soldes et vérifie les totaux', () => {
+    expect(st.holder).toBe('M. Dupont Jean');
+    expect(st.accountNumber).toBe('12345678901');
+    expect(st.openingBalance).toBe(100);
+    expect(st.closingBalance).toBe(587.51);
+    expect(st.closingDate).toBe('2027-01-26');
+    expect(st.check.status).toBe('ok');
+  });
+  it('signale une opération manquante', () => {
+    const broken = parseStatementLines(fakePdf.filter((l) => !l.segments.some((s) => s.text.includes('Free Mobile'))));
+    expect(broken.check.status).toBe('mismatch');
+  });
+});
+
+describe('CSV et OFX', () => {
+  it('lit un CSV avec colonnes Débit / Crédit et libellés sur plusieurs lignes', () => {
+    const csv = [
+      'Téléchargement du 26/01/2027;',
+      '',
+      'Date;Libellé;Débit euros;Crédit euros;',
+      '28/12/2026;"CARTE X1234 27/12 CARREFOUR\nLYON";12,50;;',
+      '02/01/2027;"VIREMENT EN VOTRE FAVEUR\nACME SAS";;1 500,00;',
+    ].join('\n');
+    const st = parseCsvStatement(csv);
+    expect(st.ops).toEqual([
+      { date: '2026-12-28', label: 'CARTE X1234 27/12 CARREFOUR', details: ['LYON'], amount: -12.5 },
+      { date: '2027-01-02', label: 'VIREMENT EN VOTRE FAVEUR', details: ['ACME SAS'], amount: 1500 },
+    ]);
+  });
+  it('lit un CSV à colonne Montant signée', () => {
+    const st = parseCsvStatement('date,description,amount\n2027-01-03,Netflix,-13.49\n2027-01-04,Salary,2000.00\n');
+    expect(st.ops.map((o) => o.amount)).toEqual([-13.49, 2000]);
+  });
+  it('lit un OFX', () => {
+    const ofx = `<OFX><BANKACCTFROM><ACCTID>12345678901</BANKACCTFROM><BANKTRANLIST>
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20270103<TRNAMT>-19.99<FITID>1<NAME>PRLV FREE MOBILE</STMTTRN>
+<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20270102<TRNAMT>1500.00<FITID>2<NAME>VIR ACME<MEMO>SALAIRE JANVIER</STMTTRN>
+</BANKTRANLIST><LEDGERBAL><BALAMT>587.51<DTASOF>20270126</LEDGERBAL></OFX>`;
+    const st = parseOfxStatement(ofx);
+    expect(st.ops).toHaveLength(2);
+    expect(st.ops[1]).toMatchObject({ amount: 1500, label: 'VIR ACME', details: ['SALAIRE JANVIER'] });
+    expect(st.closingBalance).toBe(587.51);
+    expect(st.accountNumber).toBe('12345678901');
+  });
+});
+
+const livret: Account = { id: 'livret', name: 'Livret A', icon: 'piggy', kind: 'precaution', owner: 'me', value: 0, number: '98765432100' };
+const ctx: CategorizeContext = { rules: [], accounts: [livret], holder: holderTokens('M. Dupont Jean') };
+const op = (label: string, amount: number, details: string[] = []): RawOp => ({ date: '2027-01-05', label, amount, details });
+
+describe('classement automatique', () => {
+  it('nettoie les libellés', () => {
+    expect(merchantKey('Carte X9901 Carrefour City Marse 01/11')).toBe('CARREFOUR CITY MARSE');
+    expect(merchantKey('Virement Wero de Mle Alice Martin')).toBe('WERO ALICE MARTIN');
+    expect(merchantKey('Virement 98765432100')).toBe('98765432100');
+    expect(displayName('Carte X1234 Uber * Eats Pending 20/11')).toBe('Uber Eats');
+  });
+  it('reconnaît les commerçants courants', () => {
+    expect(categorize(op('Carte X1234 Pharmacie Auchan Lyon', -6), ctx).category).toBe('sante');
+    expect(categorize(op('Carte X1234 Maxi Zoo Lyon', -6), ctx).category).toBe('animaux');
+    expect(categorize(op('Ret DAB X1234 Lyon 04/11 17H43', -20), ctx).category).toBe('especes');
+    expect(categorize(op('Virement Action Logement Services', 100), ctx)).toMatchObject({ type: 'income', category: 'aides', confidence: 'auto' });
+    expect(categorize(op('Carte X1234 Zara Lyon', 30), ctx)).toMatchObject({ category: 'remboursement', confidence: 'auto' });
+  });
+  it('reconnaît un virement vers un de ses comptes par son numéro', () => {
+    expect(categorize(op('Virement 98765432100', -300), ctx)).toMatchObject({ type: 'saving', targetAccountId: 'livret', confidence: 'auto' });
+    expect(categorize(op('Versement', 50, ['De 98765432100']), ctx)).toMatchObject({ type: 'withdrawal', targetAccountId: 'livret' });
+  });
+  it('demande le compte pour un virement à son propre nom', () => {
+    expect(categorize(op('Virement Web M. Dupont Jean', -1000), ctx)).toMatchObject({ type: 'saving', confidence: 'ask', question: 'target' });
+    expect(categorize(op('Virement De M. Dupont Jean', 250), ctx)).toMatchObject({ type: 'withdrawal', question: 'target' });
+  });
+  it('pose une question pour les inconnus, avec une supposition', () => {
+    expect(categorize(op('Virement Wero de Mme Alice Martin', 20), ctx)).toMatchObject({ category: 'remboursement', confidence: 'ask' });
+    expect(categorize(op('Virement Vir Inst de Acme Sas', 1500), ctx)).toMatchObject({ category: 'salaire', confidence: 'ask' });
+    expect(categorize(op('Carte X1234 Chez Bob', -9), ctx)).toMatchObject({ category: 'autres', confidence: 'ask' });
+  });
+  it('applique les règles apprises, selon le sens', () => {
+    const rules = [{ key: 'WERO ALICE MARTIN', direction: 'in' as const, type: 'income' as const, category: 'remboursement' }];
+    expect(categorize(op('Virement Wero de Mme Alice Martin', 20), { ...ctx, rules }).confidence).toBe('rule');
+    expect(categorize(op('Virement Wero vers Alice Martin', -20), { ...ctx, rules }).confidence).toBe('ask');
+  });
+});
+
+describe('préparation de l’import', () => {
+  const st = parseStatementLines(fakePdf);
+  it('regroupe les questions par libellé et applique la réponse à tout le groupe', () => {
+    const items = planImport(st, [], ctx);
+    const qs = questionsFor(items);
+    expect(qs.map((q) => q.kind)).toEqual(['category', 'target', 'category']);
+    const salary = qs[0]!;
+    expect(salary.name).toBe('Acme');
+    const answer = { type: 'income' as const, category: 'salaire' };
+    const next = answerQuestion(items, salary, answer);
+    expect(questionsFor(next)).toHaveLength(2);
+    expect(ruleFrom(salary, answer)).toEqual({ key: 'ACME', direction: 'in', type: 'income', category: 'salaire' });
+  });
+  it('ne réimporte pas un relevé déjà importé et repère les saisies manuelles', () => {
+    let n = 0;
+    const first = toTransactions(planImport(st, [], ctx), { newId: () => `t${n++}`, moveBalances: false });
+    expect(first).toHaveLength(5);
+    const again = planImport(st, first, ctx);
+    expect(again.every((it) => it.duplicate === 'exact' && !it.include)).toBe(true);
+
+    const manual: Transaction = { id: 'm', type: 'expense', name: 'Courses', category: 'supermarche', amount: 12.5, date: '2026-12-29' };
+    const withManual = planImport(st, [manual], ctx);
+    expect(withManual[0]).toMatchObject({ duplicate: 'probable', include: false });
+  });
+  it('crée des opérations prêtes pour le budget', () => {
+    const items = planImport(st, [], { ...ctx, holder: [] });
+    const txs = toTransactions(items, { newId: () => 'x', moveBalances: true });
+    expect(txs[0]).toMatchObject({ type: 'expense', category: 'supermarche', amount: 12.5, name: 'Carrefour Market Lyon', date: '2026-12-28' });
+    expect(txs[0]!.importId).toBe('2026-12-28|-1250|CARREFOUR MARKET LYON|1');
+  });
+});

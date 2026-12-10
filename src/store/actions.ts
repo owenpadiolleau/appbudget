@@ -2,29 +2,37 @@ import {
   canReceiveSaving,
   creditAccount,
   recalibrateStartBalance,
+  recalibrateStartBalanceAt,
   sellHolding,
   type Account,
   type Holding,
   type Month,
   type Transaction,
 } from '../lib/finance';
-import type { AppData } from './types';
+import type { AppData, Rule } from './types';
 
-/** Crédite (sign = 1) ou débite (sign = −1) le compte visé par un virement d'épargne. */
+/**
+ * Répercute une opération sur son compte d'épargne : un versement le crédite, un retrait le débite.
+ * `sign` = 1 pour appliquer, −1 pour annuler.
+ */
 function applySaving(data: AppData, tx: Transaction, sign: 1 | -1): AppData {
-  if (tx.type !== 'saving' || !tx.targetAccountId) return data;
+  if ((tx.type !== 'saving' && tx.type !== 'withdrawal') || !tx.targetAccountId || tx.skipBalance) return data;
+  const direction = tx.type === 'saving' ? 1 : -1;
   return {
     ...data,
-    accounts: data.accounts.map((a) => (a.id === tx.targetAccountId ? creditAccount(a, sign * tx.amount) : a)),
+    accounts: data.accounts.map((a) => (a.id === tx.targetAccountId ? creditAccount(a, sign * direction * tx.amount) : a)),
   };
 }
 
 /** Ajoute une opération. Un virement d'épargne crédite aussi son compte cible. */
 export function addTransaction(data: AppData, tx: Transaction): AppData {
   if (tx.amount <= 0) throw new Error('Le montant doit être positif');
-  if (tx.type === 'saving') {
-    const target = data.accounts.find((a) => a.id === tx.targetAccountId);
-    if (!target || !canReceiveSaving(target)) throw new Error('Compte cible invalide');
+  if (tx.type === 'saving' || tx.type === 'withdrawal') {
+    // Sans compte identifié (import d'un relevé), l'opération compte dans le budget sans toucher à un compte.
+    if (tx.targetAccountId) {
+      const target = data.accounts.find((a) => a.id === tx.targetAccountId);
+      if (!target || !canReceiveSaving(target)) throw new Error('Compte cible invalide');
+    }
     if (tx.recurring) throw new Error('Une épargne ne peut pas être récurrente');
   }
   return applySaving({ ...data, transactions: [...data.transactions, tx] }, tx, 1);
@@ -93,6 +101,22 @@ export function upsertHolding(data: AppData, accountId: string, holding: Holding
 
 export function sellHoldingIn(data: AppData, accountId: string, holdingId: string): AppData {
   return { ...data, accounts: data.accounts.map((a) => (a.id === accountId ? sellHolding(a, holdingId) : a)) };
+}
+
+/** Ajoute plusieurs opérations d'un coup (import d'un relevé). */
+export function addTransactions(data: AppData, txs: readonly Transaction[]): AppData {
+  return txs.reduce(addTransaction, data);
+}
+
+/** Recale le compte courant sur le solde d'un relevé, au soir de sa date d'arrêté. */
+export function setCheckingBalanceAt(data: AppData, actual: number, isoDate: string): AppData {
+  return { ...data, checkingStartBalance: recalibrateStartBalanceAt(actual, data.transactions, isoDate) };
+}
+
+/** Mémorise (ou remplace) une règle de classement apprise. */
+export function upsertRule(data: AppData, rule: Rule): AppData {
+  const rules = (data.rules ?? []).filter((r) => r.key !== rule.key || r.direction !== rule.direction);
+  return { ...data, rules: [...rules, rule] };
 }
 
 /** Recale le compte courant sur le solde réel affiché par la banque. */

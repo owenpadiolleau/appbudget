@@ -1,4 +1,8 @@
-export type TxType = 'expense' | 'income' | 'saving';
+/**
+ * expense : dépense ; income : revenu ; saving : virement du compte courant vers un compte d'épargne ;
+ * withdrawal : retrait d'épargne (l'argent revient d'un compte d'épargne vers le compte courant).
+ */
+export type TxType = 'expense' | 'income' | 'saving' | 'withdrawal';
 export type Owner = 'me' | 'joint' | 'partner';
 export type View = 'me' | 'couple';
 
@@ -18,9 +22,13 @@ export interface Transaction {
   date: string;
   /** « Chaque mois » (jamais pour le type 'saving'). */
   recurring?: boolean;
-  /** Uniquement pour le type 'saving'. */
+  /** Compte d'épargne visé : types 'saving' et 'withdrawal'. */
   targetAccountId?: string;
   note?: string;
+  /** Identifiant stable d'une opération importée d'un relevé (évite les doublons). */
+  importId?: string;
+  /** Importée sans modifier le solde du compte d'épargne visé (solde déjà à jour). */
+  skipBalance?: boolean;
 }
 
 /** Ligne d'un compte-titres (action, ETF, crypto). */
@@ -49,4 +57,9 @@ export interface Account {
   cash?: number;
   /** Présent => compte « Actions / ETF / Crypto ». */
   holdings?: Holding[];
+  /** Numéro de compte bancaire (facultatif) : sert à reconnaître les virements dans un relevé importé. */
+  number?: string;
 }
+
+/** Catégorie des remboursements reçus (amis, Sécu…) : ils viennent en déduction des dépenses. */
+export const REFUND_CATEGORY = 'remboursement';

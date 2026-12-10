@@ -5,6 +5,7 @@ import { AccueilScreen } from './features/accueil/AccueilScreen';
 import { BudgetScreen } from './features/budget/BudgetScreen';
 import { TxDetailSheet } from './features/budget/TxDetailSheet';
 import { CompteScreen } from './features/compte/CompteScreen';
+import { ImportSheet } from './features/import/ImportSheet';
 import { Welcome } from './features/onboarding/Welcome';
 import { AccountDetailSheet } from './features/patrimoine/AccountDetailSheet';
 import { AccountFormSheet } from './features/patrimoine/AccountFormSheet';
@@ -16,7 +17,12 @@ import { checkingBalance, currentMonth, type Transaction } from './lib/finance';
 import { addAccount, findStored, removeAccount, replaceAccount, setCheckingBalance } from './store/actions';
 import { useApp } from './store/useApp';
 
-const SAVED_LABEL = { expense: 'Dépense ajoutée', income: 'Revenu ajouté', saving: 'Épargne ajoutée' } as const;
+const SAVED_LABEL = {
+  expense: 'Dépense ajoutée',
+  income: 'Revenu ajouté',
+  saving: 'Épargne ajoutée',
+  withdrawal: 'Retrait ajouté',
+} as const;
 
 /** Feuille ouverte : saisie, détail d'une opération (instance affichée) ou modification (opération stockée). */
 type Panel =
@@ -26,6 +32,7 @@ type Panel =
   | { kind: 'account'; id: string }
   | { kind: 'accountForm'; id?: string }
   | { kind: 'checking' }
+  | { kind: 'import' }
   | null;
 
 export function App() {
@@ -94,7 +101,7 @@ export function App() {
             onChecking={() => setPanel({ kind: 'checking' })}
           />
         )}
-        {tab === 'compte' && <CompteScreen />}
+        {tab === 'compte' && <CompteScreen onImport={() => setPanel({ kind: 'import' })} />}
       </main>
 
       {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
@@ -144,6 +151,18 @@ export function App() {
                 }
               : undefined
           }
+        />
+      )}
+      {panel?.kind === 'import' && (
+        <ImportSheet
+          data={data}
+          onClose={close}
+          onDone={(fn, message) => {
+            const before = data;
+            apply(fn);
+            setPanel(null);
+            setToast({ text: message, onUndo: () => apply(() => before) });
+          }}
         />
       )}
       {panel?.kind === 'checking' && (

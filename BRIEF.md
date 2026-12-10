@@ -99,7 +99,7 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 - **Saisie rapide** (+) : feuille modale, modes Dépense / Revenu / Épargne, gros montant + clavier intégré (2 décimales max), date (Aujourd'hui, Hier, libre), « Chaque mois », note, catégories récentes puis toutes. Toucher une catégorie enregistre. Toast « Annuler » ~5 s.
 - **Patrimoine** : total net, plus-value, tuiles Précaution / Investi / Compte courant, groupes de comptes avec barres d'objectif.
 - **Détail d'un compte** : valeur, mise à jour, objectif ; pour un compte à lignes : lignes avec plus-value, Cours, Vendre, Liquidités, Ajouter une ligne.
-- **Compte** : compte courant (recalage), ajout et liste des comptes, export / import / réinitialisation, mode démo.
+- **Compte** : import de relevé, compte courant (recalage), ajout et liste des comptes, export / import / réinitialisation, mode démo.
 
 ## Étapes
 
@@ -107,10 +107,20 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 2. Saisie rapide et sauvegarde locale ✅
 3. Accueil branché sur les vraies données et écran Budget ✅
 4. Patrimoine, comptes et détail des lignes ✅
-5. Vue annuelle et graphiques (anneau des dépenses, évolution mensuelle)
-6. App installable, export / import JSON, onboarding (démo ou vide)
-7. Options : mode Couple, budgets par catégorie, objectifs, import CSV du relevé bancaire
+5. Import de relevés (PDF, CSV, OFX) avec classement automatique ✅
+6. Vue annuelle et graphiques (anneau des dépenses, évolution mensuelle)
+7. App installable, export / import JSON
+8. Options : mode Couple, budgets par catégorie, objectifs, assistant IA pour classer les opérations
+
+## Import de relevés (`src/lib/import`)
+
+- Tout est lu sur l'appareil (pdf.js chargé à la demande). Aucun relevé réel dans le dépôt : tests sur faux relevés.
+- PDF : lecteur générique par position (date, libellé, montant dans la colonne Débit ou Crédit), année déduite de la date d'arrêté, lignes de détail rattachées, contrôle par « Total des opérations » et anciens / nouveaux soldes.
+- Classement : règles apprises (clé du libellé + sens) > numéro d'un compte d'épargne > virement au nom du titulaire (question « quel compte ? ») > dictionnaire de commerçants > question.
+- Doublons : `importId` = date|centimes|clé|rang ; saisie manuelle de même montant à ±3 jours = « déjà saisie ? », décochée.
+- Relevé d'un livret / PEA (reconnu par son numéro) : pas d'opérations dans le budget, mise à jour du solde ou des liquidités.
+- Retrait d'épargne = type `withdrawal`. Remboursements = catégorie `remboursement`, déduits des dépenses.
 
 ## Backlog (plus tard)
 
-Historique du patrimoine et courbe, plafonds par catégorie, objectifs d'épargne, catégories personnalisables, recherche et filtres, import CSV avec règles de catégorisation, plusieurs comptes courants, cours en direct (ETF / crypto), synchro multi-appareils, code PIN, rappels, multi-devises.
+Historique du patrimoine et courbe, plafonds par catégorie, objectifs d'épargne, catégories personnalisables, recherche et filtres, plusieurs comptes courants, cours en direct (ETF / crypto), synchro multi-appareils, code PIN, rappels, multi-devises.

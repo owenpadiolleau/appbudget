@@ -47,6 +47,7 @@ export function AccountFormSheet({ account, onClose, onSave, onDelete }: Props) 
   const [icon, setIcon] = useState(account?.icon ?? 'piggy-bank');
   const [amount, setAmount] = useState(toText(account ? (isPortfolio(account) ? account.cash : accountValue(account)) : undefined));
   const [goal, setGoal] = useState(toText(account?.goal));
+  const [number, setNumber] = useState(account?.number ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
 
@@ -65,6 +66,8 @@ export function AccountFormSheet({ account, onClose, onSave, onDelete }: Props) 
       owner: account?.owner ?? 'me',
     };
     if (goalValue !== undefined) base.goal = goalValue;
+    const digits = number.replace(/\D/g, '');
+    if (digits) base.number = digits;
     if (type === 'bourse') {
       base.cash = value;
       base.holdings = account?.holdings ?? [];
@@ -123,6 +126,16 @@ export function AccountFormSheet({ account, onClose, onSave, onDelete }: Props) 
           suffix="€"
         />
         <Field label="Objectif (facultatif)" value={goal} onChange={setGoal} inputMode="decimal" placeholder="Ex. 10 000" suffix="€" />
+
+        <Field
+          label="N° de compte (facultatif)"
+          value={number}
+          onChange={setNumber}
+          inputMode="numeric"
+          placeholder="Ex. 12345678901"
+          maxLength={34}
+          hint="Il figure sur tes relevés. Sert à reconnaître tes virements quand tu importes un relevé."
+        />
 
         {error && <p className="text-[13px] font-semibold text-danger">{error}</p>}
 

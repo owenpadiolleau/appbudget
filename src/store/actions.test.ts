@@ -40,6 +40,7 @@ describe('ajout et suppression d’opérations', () => {
   });
   it('refuse un virement vers le partenaire, un montant nul ou une épargne récurrente', () => {
     expect(() => addTransaction(base, saving('p'))).toThrow();
+    expect(() => addTransaction(base, saving('inconnu'))).toThrow();
     expect(() => addTransaction(base, saving('la', 0))).toThrow();
     expect(() => addTransaction(base, { ...saving('la'), recurring: true })).toThrow();
   });
@@ -99,5 +100,19 @@ describe('comptes', () => {
   it('recale le compte courant', () => {
     const d = setCheckingBalance(addTransaction(base, saving('la', 100)), 2000, '2026-12');
     expect(checkingBalance(d.checkingStartBalance, d.transactions, '2026-12')).toBe(2000);
+  });
+});
+
+describe('retraits d’épargne', () => {
+  it('un retrait débite le compte, son annulation le recrédite', () => {
+    const w: Transaction = { id: 'w', type: 'withdrawal', name: 'Retrait', category: 'epargne', amount: 150, date: '2026-12-01', targetAccountId: 'la' };
+    const d = addTransaction(base, w);
+    expect(accountValue(d.accounts[0]!)).toBe(850);
+    expect(accountValue(removeTransaction(d, 'w').accounts[0]!)).toBe(1000);
+  });
+  it('un retrait ou un versement sans compte identifié est accepté (import)', () => {
+    expect(addTransaction(base, { ...saving('la'), targetAccountId: undefined }).transactions).toHaveLength(1);
+    const w: Transaction = { id: 'w', type: 'withdrawal', name: 'Retrait', category: 'epargne', amount: 150, date: '2026-12-01' };
+    expect(addTransaction(base, w).transactions).toHaveLength(1);
   });
 });
