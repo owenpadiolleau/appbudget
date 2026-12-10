@@ -57,9 +57,26 @@ export interface Account {
   cash?: number;
   /** Présent => compte « Actions / ETF / Crypto ». */
   holdings?: Holding[];
+  /** Mouvements lus dans les relevés de ce compte (versements, achats, intérêts…). */
+  history?: AccountOp[];
   /** Numéro de compte bancaire (facultatif) : sert à reconnaître les virements dans un relevé importé. */
   number?: string;
 }
 
 /** Catégorie des remboursements reçus (amis, Sécu…) : ils viennent en déduction des dépenses. */
 export const REFUND_CATEGORY = 'remboursement';
+
+/** Nature d'un mouvement sur un compte d'épargne ou un PEA. */
+export type AccountOpKind = 'deposit' | 'withdrawal' | 'interest' | 'buy' | 'sell' | 'fee' | 'dividend' | 'other';
+
+/** Mouvement d'un compte d'épargne, importé de son relevé. */
+export interface AccountOp {
+  /** Identifiant stable (évite les doublons quand on réimporte). */
+  id: string;
+  date: string;
+  kind: AccountOpKind;
+  /** Toujours > 0. */
+  amount: number;
+  /** « Vinci », « Is.msci Wld… », « Virement depuis le compte courant ». */
+  label: string;
+}

@@ -5,18 +5,26 @@ import { accountIcon } from '../../data/accountIcons';
 import { findCategory } from '../../data/categories';
 import { formatDay } from '../../lib/dates';
 import {
+  accountFlows,
   accountValue,
+  addHistory,
   canReceiveSaving,
+  investedByLine,
   isPortfolio,
   sum,
   type Account,
 } from '../../lib/finance';
-import { formatEUR, formatSigned } from '../../lib/format';
+import { formatEUR, formatEURRound, formatSigned } from '../../lib/format';
 import {
   ACCEPTED_FILES,
   answerQuestion,
   holderTokens,
+  looksLikeSavingsStatement,
+  matchAccount,
+  normalize,
   planImport,
+  planSavingsImport,
+  suggestedAccountName,
   questionsFor,
   readStatementFile,
   ruleFrom,
@@ -26,7 +34,7 @@ import {
   type ParsedStatement,
   type Rule,
 } from '../../lib/import';
-import { addTransactions, setCheckingBalanceAt, updateAccount, upsertRule } from '../../store/actions';
+import { addAccount, addTransactions, replaceAccount, setCheckingBalanceAt, upsertRule } from '../../store/actions';
 import type { AppData } from '../../store/types';
 import { CategoryPicker } from './CategoryPicker';
 
@@ -34,11 +42,13 @@ type Phase =
   | { kind: 'pick'; error?: string }
   | { kind: 'loading' }
   | { kind: 'which'; statement: ParsedStatement }
-  | { kind: 'savings'; statement: ParsedStatement; account: Account }
+  | { kind: 'savings'; statement: ParsedStatement; account: Account; isNew?: boolean }
   | { kind: 'review'; statement: ParsedStatement };
 
 interface Props {
   data: AppData;
+  /** Import lancé depuis la fiche d'un compte d'épargne. */
+  accountId?: string;
   onClose: () => void;
   /** Applique l'import ; `month` = mois à afficher ensuite dans Budget. */
   onDone: (fn: (d: AppData) => AppData, message: string, month?: string) => void;
@@ -53,7 +63,7 @@ const sameNumber = (a: string | undefined, b: string | undefined) => {
 const toneVar = (tone: string) => (tone === 'income' ? 'var(--income)' : tone === 'saving' ? 'var(--saving)' : `var(--tone-${tone})`);
 
 /** Import d'un relevé : choix du fichier, questions sur les opérations inconnues, revue, ajout au budget. */
-export function ImportSheet({ data, onClose, onDone }: Props) {
+export function ImportSheet({ data, accountId, onClose, onDone }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
   const input = useRef<HTMLInputElement>(null);
   const savingAccounts = data.accounts.filter(canReceiveSaving);
@@ -66,11 +76,15 @@ export function ImportSheet({ data, onClose, onDone }: Props) {
         setPhase({ kind: 'pick', error: 'Aucune opération trouvée dans ce fichier.' });
         return;
       }
-      const match = savingAccounts.find((a) => sameNumber(a.number, statement.accountNumber));
-      if (sameNumber(data.checkingNumber, statement.accountNumber)) setPhase({ kind: 'review', statement });
+      const chosen = savingAccounts.find((a) => a.id === accountId);
+      const match = matchAccount(statement, savingAccounts);
+      if (chosen) setPhase({ kind: 'savings', statement, account: chosen });
+      else if (sameNumber(data.checkingNumber, statement.accountNumber)) setPhase({ kind: 'review', statement });
       else if (match) setPhase({ kind: 'savings', statement, account: match });
-      else if (savingAccounts.length > 0 && statement.accountNumber) setPhase({ kind: 'which', statement });
-      else setPhase({ kind: 'review', statement });
+      else if (looksLikeSavingsStatement(statement)) setPhase({ kind: 'which', statement });
+      else if (savingAccounts.length > 0 && statement.accountNumber && !/CHEQUE|COURANT|DEPOT/.test(normalize(statement.accountLabel ?? ''))) {
+        setPhase({ kind: 'which', statement });
+      } else setPhase({ kind: 'review', statement });
     } catch (e) {
       setPhase({ kind: 'pick', error: e instanceof Error ? e.message : 'Lecture impossible.' });
     }
@@ -144,7 +158,7 @@ export function ImportSheet({ data, onClose, onDone }: Props) {
             statement={phase.statement}
             accounts={savingAccounts}
             onChecking={() => setPhase({ kind: 'review', statement: phase.statement })}
-            onAccount={(account) => setPhase({ kind: 'savings', statement: phase.statement, account })}
+            onAccount={(account, isNew) => setPhase({ kind: 'savings', statement: phase.statement, account, isNew })}
           />
         )}
 
@@ -152,6 +166,7 @@ export function ImportSheet({ data, onClose, onDone }: Props) {
           <SavingsStatement
             statement={phase.statement}
             account={phase.account}
+            isNew={phase.isNew ?? false}
             onBack={() => setPhase({ kind: 'review', statement: phase.statement })}
             onConfirm={(fn, message) => onDone(fn, message)}
           />
@@ -172,17 +187,36 @@ function WhichAccount({
   statement: ParsedStatement;
   accounts: Account[];
   onChecking: () => void;
-  onAccount: (a: Account) => void;
+  onAccount: (a: Account, isNew?: boolean) => void;
 }) {
+  const savings = looksLikeSavingsStatement(statement);
+  const name = suggestedAccountName(statement);
+  const create = () => {
+    const portfolio = /\bPEA\b|TITRES/i.test(statement.accountLabel ?? '');
+    const account: Account = {
+      id: crypto.randomUUID(),
+      name,
+      icon: portfolio ? 'trending-up' : 'piggy-bank',
+      kind: portfolio ? 'invest' : 'precaution',
+      owner: 'me',
+      number: digits(statement.accountNumber) || undefined,
+      ...(portfolio ? { cash: 0, holdings: [] } : { value: 0 }),
+    };
+    onAccount(account, true);
+  };
   return (
     <>
       <h2 className="text-center text-[18px] font-extrabold">C'est le relevé de quel compte ?</h2>
       <p className="text-center text-[13px] text-muted">
-        Compte n° ••••{digits(statement.accountNumber).slice(-4)} · {statement.ops.length} opérations
+        {statement.accountLabel ?? 'Compte'}
+        {statement.accountNumber ? ` n° ••••${digits(statement.accountNumber).slice(-4)}` : ''} · {statement.ops.length} opérations
       </p>
-      <button type="button" onClick={onChecking} className="press min-h-14 rounded-2xl bg-accent px-4 text-[15px] font-bold text-white">
-        Mon compte courant
-      </button>
+      {savings && (
+        <button type="button" onClick={create} className="press min-h-14 rounded-2xl bg-accent px-4 text-[15px] font-bold text-white">
+          Créer mon compte « {name} »
+        </button>
+      )}
+      {accounts.length > 0 && <p className="text-[12px] font-bold text-muted">{savings ? 'Ou un compte déjà créé' : 'Un compte d’épargne'}</p>}
       <div className="grid grid-cols-2 gap-2">
         {accounts.map((a) => {
           const Icon = accountIcon(a.icon);
@@ -199,19 +233,28 @@ function WhichAccount({
           );
         })}
       </div>
+      <button
+        type="button"
+        onClick={onChecking}
+        className={`press min-h-12 rounded-2xl px-4 text-[14px] font-bold ${savings ? 'text-muted' : 'bg-accent text-white'}`}
+      >
+        {savings ? 'Non, c’est mon compte courant' : 'Mon compte courant'}
+      </button>
     </>
   );
 }
 
-/** Relevé d'un livret ou d'un PEA : on ne touche pas au budget, on recale le solde du compte. */
+/** Relevé d'un livret ou d'un PEA : on ne touche pas au budget ; on range les mouvements dans le compte et on recale son solde. */
 function SavingsStatement({
   statement,
   account,
+  isNew,
   onBack,
   onConfirm,
 }: {
   statement: ParsedStatement;
   account: Account;
+  isNew: boolean;
   onBack: () => void;
   onConfirm: (fn: (d: AppData) => AppData, message: string) => void;
 }) {
@@ -220,6 +263,23 @@ function SavingsStatement({
   const current = portfolio ? (account.cash ?? 0) : accountValue(account);
   const Icon = accountIcon(account.icon);
   const date = statement.closingDate ? formatDay(statement.closingDate) : 'la fin du relevé';
+  const plan = planSavingsImport(statement, account);
+  const preview = addHistory({ ...account, history: [] }, plan.ops);
+  const flows = accountFlows(preview);
+  const lines = portfolio ? investedByLine(preview) : [];
+  const [updateBalance, setUpdateBalance] = useState(closing !== undefined);
+
+  const confirm = () => {
+    onConfirm((d) => {
+      const base = isNew ? addAccount(d, account) : d;
+      const target = base.accounts.find((a) => a.id === account.id);
+      if (!target) return base;
+      let next = addHistory(target, plan.ops);
+      if (!next.number && statement.accountNumber) next = { ...next, number: digits(statement.accountNumber) };
+      if (updateBalance && closing !== undefined) next = portfolio ? { ...next, cash: closing } : { ...next, value: closing };
+      return replaceAccount(base, next);
+    }, isNew ? `${account.name} créé` : `${account.name} mis à jour`);
+  };
 
   return (
     <>
@@ -228,40 +288,66 @@ function SavingsStatement({
           <Icon size={26} aria-hidden="true" />
         </span>
         <h2 className="text-[18px] font-extrabold">Relevé de ton {account.name}</h2>
-        <p className="text-[13px] text-muted">
-          Ces opérations restent en dehors de ton budget : tes versements sont déjà comptés depuis le relevé de ton compte courant.
-        </p>
+        <p className="text-[13px] text-muted">Rangé dans ton {account.name}, en dehors du budget : tes virements sont déjà comptés côté compte courant.</p>
       </div>
-      {closing !== undefined ? (
-        <div className="rounded-card bg-surface-2 p-4 text-center">
-          <p className="text-[12px] font-bold text-muted">{portfolio ? `Liquidités au ${date}` : `Solde au ${date}`}</p>
-          <p className="tabular text-[30px] font-extrabold">{formatEUR(closing)}</p>
-          <p className="text-[12px] text-muted">Dans l'app aujourd'hui : {formatEUR(current)}</p>
+      <CheckBanner statement={statement} />
+
+      {plan.ops.length > 0 ? (
+        <div className="grid grid-cols-2 gap-2">
+          <MiniStat label="Versé" value={formatEURRound(flows.deposit)} color="var(--income)" />
+          <MiniStat label="Retiré" value={formatEURRound(flows.withdrawal)} color="var(--expense)" />
+          {portfolio && <MiniStat label="Investi" value={formatEURRound(flows.buy - flows.sell)} color="var(--saving)" />}
+          {(flows.interest > 0 || !portfolio) && <MiniStat label="Intérêts" value={formatEUR(flows.interest)} color="var(--income)" />}
+          {portfolio && flows.fee > 0 && <MiniStat label="Frais" value={formatEUR(flows.fee)} color="var(--muted)" />}
         </div>
       ) : (
-        <p className="rounded-2xl bg-surface-2 p-3 text-center text-[13px] text-muted">Le relevé n'indique pas de solde final.</p>
+        <p className="rounded-2xl bg-surface-2 p-3 text-center text-[13px] text-muted">Toutes ces opérations sont déjà dans ton compte.</p>
       )}
+
+      {lines.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-[12px] font-bold text-muted">Achats</p>
+          {lines.map((l) => (
+            <div key={l.name} className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-[13px]">
+              <span className="truncate font-bold">{l.name}</span>
+              <span className="tabular font-extrabold">{formatEUR(l.invested)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {closing !== undefined && (
-        <button
-          type="button"
-          onClick={() =>
-            onConfirm(
-              (d) => updateAccount(d, account.id, { ...(portfolio ? { cash: closing } : { value: closing }), number: account.number ?? digits(statement.accountNumber) }),
-              `${account.name} mis à jour`,
-            )
-          }
-          className="press min-h-12 rounded-2xl bg-accent text-[15px] font-bold text-white"
-        >
-          {portfolio ? 'Mettre à jour les liquidités' : 'Mettre à jour le solde'}
-        </button>
+        <label className="flex items-start justify-between gap-3 rounded-2xl bg-surface-2 p-3.5 text-[13px]">
+          <span>
+            <span className="font-bold">{portfolio ? 'Mettre à jour les liquidités' : 'Mettre à jour le solde'} : {formatEUR(closing)}</span>
+            <span className="block text-[12px] text-muted">
+              Au {date}, d'après le relevé. Aujourd'hui dans l'app : {formatEUR(current)}
+            </span>
+          </span>
+          <input type="checkbox" checked={updateBalance} onChange={(e) => setUpdateBalance(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[var(--accent)]" />
+        </label>
       )}
-      {portfolio && (
-        <p className="text-center text-[12px] text-muted">Tes lignes (actions, ETF) se mettent à jour dans l'onglet Patrimoine.</p>
-      )}
+
+      <button type="button" onClick={confirm} className="press min-h-12 rounded-2xl bg-accent text-[15px] font-bold text-white">
+        {isNew ? `Créer mon ${account.name}` : `Importer dans mon ${account.name}`}
+        {plan.ops.length > 0 ? ` (${plan.ops.length})` : ''}
+      </button>
+      {portfolio && <p className="text-center text-[12px] text-muted">Le relevé espèces ne donne pas le nombre de titres : ajoute-les dans tes lignes pour suivre leur valeur.</p>}
       <button type="button" onClick={onBack} className="press min-h-11 text-[13px] font-bold text-muted">
         Non, c'est mon compte courant
       </button>
     </>
+  );
+}
+
+function MiniStat({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <div className="rounded-2xl bg-surface-2 p-3">
+      <p className="text-[11px] font-bold text-muted">{label}</p>
+      <p className="tabular text-[17px] font-extrabold" style={{ color }}>
+        {value}
+      </p>
+    </div>
   );
 }
 

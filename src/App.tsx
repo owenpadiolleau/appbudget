@@ -32,7 +32,7 @@ type Panel =
   | { kind: 'account'; id: string }
   | { kind: 'accountForm'; id?: string }
   | { kind: 'checking' }
-  | { kind: 'import' }
+  | { kind: 'import'; accountId?: string }
   | null;
 
 export function App() {
@@ -95,7 +95,16 @@ export function App() {
   return (
     <div className="mx-auto min-h-full max-w-md px-4 pb-32" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
       <main key={tab}>
-        {tab === 'accueil' && <AccueilScreen data={data} onNavigate={setTab} onAdd={openAdd} onOpenTx={openTx} />}
+        {tab === 'accueil' && <AccueilScreen
+            data={data}
+            onNavigate={setTab}
+            onAdd={openAdd}
+            onOpenTx={openTx}
+            onOpenBudget={(m) => {
+              setBudgetMonth(m);
+              setTab('budget');
+            }}
+          />}
         {tab === 'budget' && <BudgetScreen data={data} onOpenTx={openTx} onAdd={openAdd} initialMonth={budgetMonth} />}
         {tab === 'patrimoine' && (
           <PatrimoineScreen
@@ -103,6 +112,7 @@ export function App() {
             onOpenAccount={(a) => setPanel({ kind: 'account', id: a.id })}
             onAddAccount={() => setPanel({ kind: 'accountForm' })}
             onChecking={() => setPanel({ kind: 'checking' })}
+            onImport={() => setPanel({ kind: 'import' })}
           />
         )}
         {tab === 'compte' && <CompteScreen onImport={() => setPanel({ kind: 'import' })} />}
@@ -131,6 +141,7 @@ export function App() {
           account={accountOf(panel.id)!}
           onClose={close}
           onEdit={() => setPanel({ kind: 'accountForm', id: panel.id })}
+          onImport={() => setPanel({ kind: 'import', accountId: panel.id })}
           onToast={(text) => setToast({ text })}
         />
       )}
@@ -160,6 +171,7 @@ export function App() {
       {panel?.kind === 'import' && (
         <ImportSheet
           data={data}
+          accountId={panel.accountId}
           onClose={close}
           onDone={(fn, message, month) => {
             const before = data;

@@ -138,6 +138,19 @@ export function categorize(op: RawOp, ctx: CategorizeContext): Suggestion {
   const toSelf = ctx.holder.length > 0 && ctx.holder.every((w) => containsWord(full, w));
   const bareAccountNumber = /^(VIREMENT|VIR|VIREMENT WEB)? ?\d{8,}$/.test(text);
   if (isTransfer && (toSelf || bareAccountNumber)) {
+    // Le même mouvement, en sens inverse, figure dans l'historique d'un compte d'épargne déjà importé.
+    const twinKind = direction === 'out' ? 'deposit' : 'withdrawal';
+    const cents = Math.round(Math.abs(op.amount) * 100);
+    const twin = ctx.accounts.find(
+      (a) =>
+        canReceiveSaving(a) &&
+        (a.history ?? []).some(
+          (h) => h.kind === twinKind && Math.round(h.amount * 100) === cents && Math.abs(Date.parse(h.date) - Date.parse(op.date)) <= 3 * 86_400_000,
+        ),
+    );
+    if (twin) {
+      return { type: transferType(direction), category: 'epargne', targetAccountId: twin.id, confidence: 'auto', reason: `Retrouvé dans le relevé de ${twin.name}` };
+    }
     return {
       type: transferType(direction),
       category: 'epargne',

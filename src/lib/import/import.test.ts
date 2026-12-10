@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Account, Transaction } from '../finance';
+import { accountFlows, addHistory, investedByLine, type Account, type Transaction } from '../finance';
 import {
   answerQuestion,
   categorize,
+  classifySavingsOp,
+  looksLikeSavingsStatement,
+  matchAccount,
+  planSavingsImport,
+  suggestedAccountName,
   displayName,
   holderTokens,
   merchantKey,
@@ -140,6 +145,14 @@ describe('classement automatique', () => {
     expect(categorize(op('Virement Web M. Dupont Jean', -1000), ctx)).toMatchObject({ type: 'saving', confidence: 'ask', question: 'target' });
     expect(categorize(op('Virement De M. Dupont Jean', 250), ctx)).toMatchObject({ type: 'withdrawal', question: 'target' });
   });
+  it('retrouve le compte grâce au relevé du livret déjà importé', () => {
+    const withHistory: Account = { ...livret, number: undefined, history: [{ id: 'h', date: '2027-01-04', kind: 'deposit', amount: 1000, label: 'Versement' }] };
+    expect(categorize(op('Virement Web M. Dupont Jean', -1000), { ...ctx, accounts: [withHistory] })).toMatchObject({
+      type: 'saving',
+      targetAccountId: 'livret',
+      confidence: 'auto',
+    });
+  });
   it('pose une question pour les inconnus, avec une supposition', () => {
     expect(categorize(op('Virement Wero de Mme Alice Martin', 20), ctx)).toMatchObject({ category: 'remboursement', confidence: 'ask' });
     expect(categorize(op('Virement Vir Inst de Acme Sas', 1500), ctx)).toMatchObject({ category: 'salaire', confidence: 'ask' });
@@ -181,5 +194,42 @@ describe('préparation de l’import', () => {
     const txs = toTransactions(items, { newId: () => 'x', moveBalances: true });
     expect(txs[0]).toMatchObject({ type: 'expense', category: 'supermarche', amount: 12.5, name: 'Carrefour Market Lyon', date: '2026-12-28' });
     expect(txs[0]!.importId).toBe('2026-12-28|-1250|CARREFOUR MARKET LYON|1');
+  });
+});
+
+describe('relevés d’épargne', () => {
+  const livretSt = parseStatementLines([
+    { page: 1, y: 700, segments: [{ x: 14, x2: 300, text: 'M. Dupont Jean - Livret A n° 55555555555' }] },
+    { page: 1, y: 690, segments: [{ x: 20, x2: 40, text: 'Date' }, { x: 437, x2: 459, text: 'Débit' }, { x: 519, x2: 544, text: 'Crédit' }] },
+    { page: 1, y: 680, segments: [{ x: 19, x2: 40, text: '02.11.2026' }, { x: 79, x2: 200, text: 'Virement De M. Dupont Jean' }, { x: 520, x2: 544, text: '200,00' }] },
+    { page: 1, y: 670, segments: [{ x: 19, x2: 40, text: '05.11.2026' }, { x: 79, x2: 200, text: 'Virement Web M. Dupont Jean' }, { x: 430, x2: 459, text: '50,00' }] },
+    { page: 1, y: 660, segments: [{ x: 19, x2: 40, text: '31.12.2026' }, { x: 79, x2: 200, text: 'Intérêts créditeurs' }, { x: 520, x2: 544, text: '12,40' }] },
+  ]);
+  it('reconnaît un relevé de livret et le bon compte', () => {
+    expect(livretSt.accountLabel).toBe('Livret A');
+    expect(looksLikeSavingsStatement(livretSt)).toBe(true);
+    expect(looksLikeSavingsStatement(parseStatementLines(fakePdf))).toBe(false);
+    expect(matchAccount(livretSt, [livret])?.id).toBe('livret');
+    expect(matchAccount({ ...livretSt, accountNumber: undefined }, [livret])?.id).toBe('livret');
+    expect(suggestedAccountName(livretSt)).toBe('Livret A');
+  });
+  it('classe les mouvements et ne les ajoute qu’une fois', () => {
+    const plan = planSavingsImport(livretSt, livret);
+    expect(plan.ops.map((o) => o.kind)).toEqual(['deposit', 'withdrawal', 'interest']);
+    const acc = addHistory(livret, plan.ops);
+    expect(accountFlows(acc, '2026-11')).toMatchObject({ deposit: 200, withdrawal: 50 });
+    expect(planSavingsImport(livretSt, acc)).toEqual({ ops: [], duplicates: 3 });
+  });
+  it('lit les achats d’un PEA et le montant investi par ligne', () => {
+    expect(classifySavingsOp(op('Achat Vinci', -110.48))).toEqual({ kind: 'buy', label: 'Vinci' });
+    expect(classifySavingsOp(op('Achat Taxe Tf Vinci', -0.44)).kind).toBe('fee');
+    expect(classifySavingsOp(op('Versement 12345678901', 300)).kind).toBe('deposit');
+    const pea: Account = { id: 'pea', name: 'PEA', icon: 'x', kind: 'invest', owner: 'me', cash: 0, holdings: [] };
+    const withOps = addHistory(pea, [
+      { id: '1', date: '2026-11-04', kind: 'buy', amount: 110.48, label: 'Vinci' },
+      { id: '2', date: '2026-11-04', kind: 'fee', amount: 0.44, label: 'Taxe Tf Vinci' },
+      { id: '3', date: '2026-11-02', kind: 'buy', amount: 306.11, label: 'ETF World' },
+    ]);
+    expect(investedByLine(withOps).map((l) => [l.name, l.invested])).toEqual([['ETF World', 306.11], ['Vinci', 110.92]]);
   });
 });

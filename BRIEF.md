@@ -94,7 +94,7 @@ Pour un mois M :
 
 Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 
-- **Accueil** : mois courant, anneau « Reste à vivre » + budget consommé, Revenus / Dépenses / Épargné, carte Patrimoine net (plus-value, répartition épargne / investi), 4 dernières opérations.
+- **Accueil** = bilan du mois (l'app s'ouvre en fin de mois pour regarder le mois écoulé) : dépensé du mois et écart vs mois précédent / moyenne (à date si mois en cours), entrées / mis de côté / résultat, barres des dépenses sur 6 mois (toucher = changer de mois), « À retenir », top catégories avec écart, plus grosses dépenses, patrimoine net. Pas de « reste à vivre ». Le 1er mois de données, s'il commence après le 7, n'est comparé à rien.
 - **Budget** : navigation de mois (pas dans le futur), comparatif du mois, « Où part l'argent ? » par famille (dépliable), liste des opérations, détail avec modifier / supprimer + Annuler.
 - **Saisie rapide** (+) : feuille modale, modes Dépense / Revenu / Épargne, gros montant + clavier intégré (2 décimales max), date (Aujourd'hui, Hier, libre), « Chaque mois », note, catégories récentes puis toutes. Toucher une catégorie enregistre. Toast « Annuler » ~5 s.
 - **Patrimoine** : total net, plus-value, tuiles Précaution / Investi / Compte courant, groupes de comptes avec barres d'objectif.
@@ -108,9 +108,11 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 3. Accueil branché sur les vraies données et écran Budget ✅
 4. Patrimoine, comptes et détail des lignes ✅
 5. Import de relevés (PDF, CSV, OFX) avec classement automatique ✅
-6. Vue annuelle et graphiques (anneau des dépenses, évolution mensuelle)
-7. App installable, export / import JSON
-8. Options : mode Couple, budgets par catégorie, objectifs, assistant IA pour classer les opérations
+6. Accueil « bilan du mois » (dernier mois avec des opérations, comparaisons, tendance 6 mois) ✅
+7. Import par compte : relevé de livret / PEA reconnu (intitulé, n°, nom), création du compte depuis le relevé ✅
+8. Livret A et PEA analysés : historique, versé / retiré / investi / intérêts du mois, investi par ligne ✅
+9. Profils d'utilisateurs (ex. Owen + sa copine), puis vue Couple
+10. App installable et sauvegarde JSON ✅ ; plus tard : assistant IA pour classer les opérations
 
 ## Import de relevés (`src/lib/import`)
 
@@ -118,7 +120,8 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 - PDF : lecteur générique par position (date, libellé, montant dans la colonne Débit ou Crédit), année déduite de la date d'arrêté, lignes de détail rattachées, contrôle par « Total des opérations » et anciens / nouveaux soldes.
 - Classement : règles apprises (clé du libellé + sens) > numéro d'un compte d'épargne > virement au nom du titulaire (question « quel compte ? ») > dictionnaire de commerçants > question.
 - Doublons : `importId` = date|centimes|clé|rang ; saisie manuelle de même montant à ±3 jours = « déjà saisie ? », décochée.
-- Relevé d'un livret / PEA (reconnu par son numéro) : pas d'opérations dans le budget, mise à jour du solde ou des liquidités.
+- Relevé d'un livret / PEA (reconnu par n°, intitulé « Livret A » / « PEA », ou nom du compte) : mouvements rangés dans `Account.history` (versement, retrait, intérêts, achat, vente, frais, dividende), jamais dans le budget ; solde ou liquidités recalés. Le relevé « compte espèces » PEA ne donne pas les quantités.
+- Virement à son nom dans le relevé courant : retrouvé dans l'historique d'un livret (même montant, ±3 jours) → compte deviné sans question.
 - Retrait d'épargne = type `withdrawal`. Remboursements = catégorie `remboursement`, déduits des dépenses.
 
 ## Backlog (plus tard)

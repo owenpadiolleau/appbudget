@@ -11,6 +11,8 @@ import {
   updateAccount,
   updateTransaction,
   upsertHolding,
+  upsertRule,
+  removeRule,
 } from './actions';
 import { emptyData, type AppData } from './types';
 
@@ -114,5 +116,17 @@ describe('retraits d’épargne', () => {
     expect(addTransaction(base, { ...saving('la'), targetAccountId: undefined }).transactions).toHaveLength(1);
     const w: Transaction = { id: 'w', type: 'withdrawal', name: 'Retrait', category: 'epargne', amount: 150, date: '2026-12-01' };
     expect(addTransaction(base, w).transactions).toHaveLength(1);
+  });
+});
+
+describe('règles apprises', () => {
+  it('ajoute, remplace et oublie une règle selon son sens', () => {
+    let d = emptyData();
+    d = upsertRule(d, { key: 'ACME', direction: 'in', type: 'income', category: 'salaire' });
+    d = upsertRule(d, { key: 'ACME', direction: 'out', type: 'expense', category: 'achats' });
+    d = upsertRule(d, { key: 'ACME', direction: 'in', type: 'income', category: 'aides' });
+    expect(d.rules?.map((r) => `${r.direction}:${r.category}`)).toEqual(['out:achats', 'in:aides']);
+    d = removeRule(d, 'ACME', 'in');
+    expect(d.rules?.map((r) => r.category)).toEqual(['achats']);
   });
 });

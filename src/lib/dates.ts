@@ -16,3 +16,18 @@ export function formatDay(isoDate: string, now: Date = new Date()): string {
   if (isoDate === yesterday) return 'Hier';
   return dayFmt.format(new Date(`${isoDate}T12:00:00`));
 }
+
+const monthOnly = new Intl.DateTimeFormat('fr-FR', { month: 'long' });
+const monthShort = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
+
+/** « novembre » */
+export const monthName = (month: string): string => monthOnly.format(new Date(`${month}-15T12:00:00`));
+
+/** « nov. » */
+export const monthAbbr = (month: string): string => monthShort.format(new Date(`${month}-15T12:00:00`));
+
+/** « en novembre » / « en avril » → « d'avril » pour les comparaisons : « vs avril ». */
+export const ofMonth = (month: string): string => {
+  const m = monthName(month);
+  return /^[aeiou]/.test(m) ? `d'${m}` : `de ${m}`;
+};

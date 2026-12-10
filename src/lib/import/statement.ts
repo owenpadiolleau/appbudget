@@ -94,21 +94,25 @@ function findClosingDate(lines: Line[]): string | undefined {
 
 const CIVILITY = /^(?:M\.?|MR\.?|MME|MLLE|MONSIEUR|MADAME|MADEMOISELLE|M\. ET MME|MR ET MME)\s+/i;
 
-function findHolderAndNumber(lines: Line[]): { holder?: string; accountNumber?: string } {
+function findHolderAndNumber(lines: Line[]): { holder?: string; accountNumber?: string; accountLabel?: string } {
   let holder: string | undefined;
   let accountNumber: string | undefined;
+  let accountLabel: string | undefined;
   for (const l of lines.slice(0, 120)) {
     const text = lineText(l);
     if (!accountNumber) {
       const m = /\bn[°o]\s*:?\s*([0-9][0-9 ]{5,}[0-9])/i.exec(text);
-      if (m && /COMPTE|LIVRET|PEA|EPARGNE|CHEQUE|COURANT/.test(normalize(text))) accountNumber = m[1]!.replace(/\s/g, '');
+      if (m && /COMPTE|LIVRET|PEA|EPARGNE|CHEQUE|COURANT|LDD|LEP/.test(normalize(text))) {
+        accountNumber = m[1]!.replace(/\s/g, '');
+        accountLabel = text.slice(0, m.index).split(' - ').at(-1)?.trim() || undefined;
+      }
     }
     if (!holder) {
       const m = /^((?:M\.?|MR\.?|MME|MLLE|MONSIEUR|MADAME)\s+[\p{L}' -]+?)\s+-\s+/iu.exec(text);
       if (m) holder = m[1]!.trim();
     }
   }
-  return { holder, accountNumber };
+  return { holder, accountNumber, accountLabel };
 }
 
 /** Mots du nom du titulaire (sans civilité), pour reconnaître les virements vers soi-même. */
@@ -164,7 +168,7 @@ export function mergeLines(lines: Line[], tolerance = 2.5): Line[] {
 export function parseStatementLines(input: Line[]): ParsedStatement {
   const lines = mergeLines(input);
   const closingDate = findClosingDate(lines);
-  const { holder, accountNumber } = findHolderAndNumber(lines);
+  const { holder, accountNumber, accountLabel } = findHolderAndNumber(lines);
 
   let cols: Columns | null = null;
   const ops: RawOp[] = [];
@@ -264,6 +268,7 @@ export function parseStatementLines(input: Line[]): ParsedStatement {
     ops,
     holder,
     accountNumber,
+    accountLabel,
     openingBalance: opening,
     closingBalance: closing,
     closingDate,
