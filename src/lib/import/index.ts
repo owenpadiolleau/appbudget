@@ -7,3 +7,4 @@ export * from './categorize';
 export * from './plan';
 export { linesFromPdf } from './pdfLines';
 export { ACCEPTED_FILES, readStatementFile } from './read';
+export * from './savings';

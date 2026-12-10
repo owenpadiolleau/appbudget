@@ -39,6 +39,8 @@ export interface ParsedStatement {
   holder?: string;
   /** Numéro du compte du relevé. */
   accountNumber?: string;
+  /** Type de compte écrit sur le relevé (« Compte Chèque », « Livret A », « Compte Espèce Pea »). */
+  accountLabel?: string;
   openingBalance?: number;
   closingBalance?: number;
   /** Date d'arrêté du relevé (ISO). */

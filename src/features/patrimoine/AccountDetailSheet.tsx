@@ -18,6 +18,7 @@ import { formatEUR, formatPct, formatSigned } from '../../lib/format';
 import { parseAmount } from '../../lib/parse';
 import { sellHoldingIn, updateAccount, upsertHolding } from '../../store/actions';
 import { useApp } from '../../store/useApp';
+import { AccountActivity } from './AccountActivity';
 import { GoalBar } from './GoalBar';
 
 interface Props {
@@ -25,6 +26,7 @@ interface Props {
   onClose: () => void;
   onEdit: () => void;
   onToast: (text: string) => void;
+  onImport: () => void;
 }
 
 type Mode =
@@ -39,7 +41,7 @@ const gainColor = (n: number) => (n >= 0 ? 'var(--income)' : 'var(--danger)');
 const toText = (n: number) => String(n).replace('.', ',');
 
 /** Détail d'un compte : valeur, objectif, et pour un compte-titres ses lignes. */
-export function AccountDetailSheet({ account, onClose, onEdit, onToast }: Props) {
+export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport }: Props) {
   const apply = useApp((s) => s.apply);
   const [mode, setMode] = useState<Mode>({ kind: 'view' });
   const Icon = accountIcon(account.icon);
@@ -212,6 +214,8 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast }: Props)
             )}
           </section>
         )}
+
+        {mode.kind === 'view' && <AccountActivity account={account} onImport={onImport} />}
       </div>
     </Sheet>
   );

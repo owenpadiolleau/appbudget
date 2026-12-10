@@ -109,8 +109,8 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 4. Patrimoine, comptes et détail des lignes ✅
 5. Import de relevés (PDF, CSV, OFX) avec classement automatique ✅
 6. Accueil « bilan du mois » (dernier mois avec des opérations, comparaisons, tendance 6 mois) ✅
-7. Espace « Mes comptes » : chaque compte avec son détail, son historique et son import de relevé
-8. Livret A et PEA analysés depuis leurs relevés (versements, achats, intérêts)
+7. Import par compte : relevé de livret / PEA reconnu (intitulé, n°, nom), création du compte depuis le relevé ✅
+8. Livret A et PEA analysés : historique, versé / retiré / investi / intérêts du mois, investi par ligne ✅
 9. Profils d'utilisateurs (ex. Owen + sa copine), puis vue Couple
 10. App installable, export / import JSON, assistant IA pour classer les opérations
 
@@ -120,7 +120,8 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 - PDF : lecteur générique par position (date, libellé, montant dans la colonne Débit ou Crédit), année déduite de la date d'arrêté, lignes de détail rattachées, contrôle par « Total des opérations » et anciens / nouveaux soldes.
 - Classement : règles apprises (clé du libellé + sens) > numéro d'un compte d'épargne > virement au nom du titulaire (question « quel compte ? ») > dictionnaire de commerçants > question.
 - Doublons : `importId` = date|centimes|clé|rang ; saisie manuelle de même montant à ±3 jours = « déjà saisie ? », décochée.
-- Relevé d'un livret / PEA (reconnu par son numéro) : pas d'opérations dans le budget, mise à jour du solde ou des liquidités.
+- Relevé d'un livret / PEA (reconnu par n°, intitulé « Livret A » / « PEA », ou nom du compte) : mouvements rangés dans `Account.history` (versement, retrait, intérêts, achat, vente, frais, dividende), jamais dans le budget ; solde ou liquidités recalés. Le relevé « compte espèces » PEA ne donne pas les quantités.
+- Virement à son nom dans le relevé courant : retrouvé dans l'historique d'un livret (même montant, ±3 jours) → compte deviné sans question.
 - Retrait d'épargne = type `withdrawal`. Remboursements = catégorie `remboursement`, déduits des dépenses.
 
 ## Backlog (plus tard)

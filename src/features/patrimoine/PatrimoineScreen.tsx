@@ -1,4 +1,4 @@
-import { ChevronRight, Plus, Wallet } from 'lucide-react';
+import { ChevronRight, FileUp, Plus, Wallet } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { accountIcon } from '../../data/accountIcons';
 import { accountGain, accountGainPct, accountValue, checkingBalance, currentMonth, isPortfolio, netWorth, type Account } from '../../lib/finance';
@@ -11,11 +11,12 @@ interface Props {
   onOpenAccount: (a: Account) => void;
   onAddAccount: () => void;
   onChecking: () => void;
+  onImport: () => void;
 }
 
 const OWNER_BADGE = { me: null, joint: 'Joint', partner: 'Partenaire' } as const;
 
-export function PatrimoineScreen({ data, onOpenAccount, onAddAccount, onChecking }: Props) {
+export function PatrimoineScreen({ data, onOpenAccount, onAddAccount, onChecking, onImport }: Props) {
   const checking = checkingBalance(data.checkingStartBalance, data.transactions, currentMonth());
   const w = netWorth(data.accounts, checking, 'me');
   const precaution = data.accounts.filter((a) => a.kind === 'precaution' && a.owner !== 'partner');
@@ -127,13 +128,23 @@ export function PatrimoineScreen({ data, onOpenAccount, onAddAccount, onChecking
         </>
       )}
 
-      <button
-        type="button"
-        onClick={onAddAccount}
-        className="press rise flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-bold text-white"
-      >
-        <Plus size={18} aria-hidden="true" /> Ajouter un compte
-      </button>
+      <div className="rise grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={onAddAccount}
+          className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[14px] font-bold text-white"
+        >
+          <Plus size={18} aria-hidden="true" /> Ajouter un compte
+        </button>
+        <button
+          type="button"
+          onClick={onImport}
+          className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-surface text-[14px] font-bold shadow-card"
+        >
+          <FileUp size={18} aria-hidden="true" /> Importer un relevé
+        </button>
+      </div>
+      <p className="-mt-1.5 px-1 text-center text-[12px] text-muted">Relevé de Livret A, PEA ou compte courant : l'app reconnaît le compte toute seule.</p>
     </div>
   );
 }

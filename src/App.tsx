@@ -32,7 +32,7 @@ type Panel =
   | { kind: 'account'; id: string }
   | { kind: 'accountForm'; id?: string }
   | { kind: 'checking' }
-  | { kind: 'import' }
+  | { kind: 'import'; accountId?: string }
   | null;
 
 export function App() {
@@ -112,6 +112,7 @@ export function App() {
             onOpenAccount={(a) => setPanel({ kind: 'account', id: a.id })}
             onAddAccount={() => setPanel({ kind: 'accountForm' })}
             onChecking={() => setPanel({ kind: 'checking' })}
+            onImport={() => setPanel({ kind: 'import' })}
           />
         )}
         {tab === 'compte' && <CompteScreen onImport={() => setPanel({ kind: 'import' })} />}
@@ -140,6 +141,7 @@ export function App() {
           account={accountOf(panel.id)!}
           onClose={close}
           onEdit={() => setPanel({ kind: 'accountForm', id: panel.id })}
+          onImport={() => setPanel({ kind: 'import', accountId: panel.id })}
           onToast={(text) => setToast({ text })}
         />
       )}
@@ -169,6 +171,7 @@ export function App() {
       {panel?.kind === 'import' && (
         <ImportSheet
           data={data}
+          accountId={panel.accountId}
           onClose={close}
           onDone={(fn, message, month) => {
             const before = data;

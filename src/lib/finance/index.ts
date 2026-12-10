@@ -15,3 +15,4 @@ export * from './accounts';
 export * from './networth';
 export * from './recents';
 export * from './review';
+export * from './accountHistory';
