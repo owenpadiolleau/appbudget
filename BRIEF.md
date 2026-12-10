@@ -18,7 +18,7 @@ Une PWA mobile-first pour suivre son budget mois par mois et son épargne (livre
 
 ## Décisions
 
-- Direction visuelle **B « Lumière »** : clair et aéré, anneau de budget, carte patrimoine sombre, barre d'onglets flottante, Plus Jakarta Sans, accent émeraude. Mode sombre automatique.
+- Direction visuelle **B « Lumière »** : clair et aéré, anneau de budget, carte patrimoine sombre, barre d’onglets flottante, Plus Jakarta Sans, accent émeraude. Clair par défaut, réglage Clair / Sombre / Auto dans Compte.
 - Saisie manuelle. Pas de connexion bancaire pour l'instant (piste : import CSV du relevé, puis éventuellement agrégateur DSP2 avec un petit serveur).
 - Hébergement : GitHub Pages (dépôt public, les données restent sur l'appareil).
 
@@ -104,7 +104,7 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 ## Étapes
 
 1. Squelette, calculs testés, design system, mise en ligne automatique ✅
-2. Saisie rapide et sauvegarde locale
+2. Saisie rapide et sauvegarde locale ✅
 3. Accueil branché sur les vraies données et écran Budget
 4. Patrimoine, comptes et détail des lignes
 5. Vue annuelle et graphiques (anneau des dépenses, évolution mensuelle)
