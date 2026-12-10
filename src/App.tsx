@@ -7,6 +7,7 @@ import { TxDetailSheet } from './features/budget/TxDetailSheet';
 import { CompteScreen } from './features/compte/CompteScreen';
 import { ImportSheet } from './features/import/ImportSheet';
 import { Welcome } from './features/onboarding/Welcome';
+import { ProfileSheet } from './features/profils/ProfileSheet';
 import { AccountDetailSheet } from './features/patrimoine/AccountDetailSheet';
 import { AccountFormSheet } from './features/patrimoine/AccountFormSheet';
 import { CheckingSheet } from './features/patrimoine/CheckingSheet';
@@ -33,6 +34,7 @@ type Panel =
   | { kind: 'accountForm'; id?: string }
   | { kind: 'checking' }
   | { kind: 'import'; accountId?: string }
+  | { kind: 'profiles' }
   | null;
 
 export function App() {
@@ -42,6 +44,7 @@ export function App() {
   const remove = useApp((s) => s.remove);
   const update = useApp((s) => s.update);
   const apply = useApp((s) => s.apply);
+  const activeProfileId = useApp((s) => s.profiles.activeId);
   const [tab, setTab] = useState<Tab>('accueil');
   const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -94,12 +97,13 @@ export function App() {
 
   return (
     <div className="mx-auto min-h-full max-w-md px-4 pb-32" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <main key={tab}>
+      <main key={`${activeProfileId}-${tab}`}>
         {tab === 'accueil' && <AccueilScreen
             data={data}
             onNavigate={setTab}
             onAdd={openAdd}
             onOpenTx={openTx}
+            onProfiles={() => setPanel({ kind: 'profiles' })}
             onOpenBudget={(m) => {
               setBudgetMonth(m);
               setTab('budget');
@@ -115,7 +119,7 @@ export function App() {
             onImport={() => setPanel({ kind: 'import' })}
           />
         )}
-        {tab === 'compte' && <CompteScreen onImport={() => setPanel({ kind: 'import' })} />}
+        {tab === 'compte' && <CompteScreen onImport={() => setPanel({ kind: 'import' })} onProfiles={() => setPanel({ kind: 'profiles' })} />}
       </main>
 
       {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
@@ -168,6 +172,7 @@ export function App() {
           }
         />
       )}
+      {panel?.kind === 'profiles' && <ProfileSheet onClose={close} />}
       {panel?.kind === 'import' && (
         <ImportSheet
           data={data}

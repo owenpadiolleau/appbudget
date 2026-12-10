@@ -26,12 +26,16 @@ import {
 import { formatEURRound, formatPct, formatSigned } from '../../lib/format';
 import type { AppData } from '../../store/types';
 import { MonthSwitcher } from '../budget/MonthSwitcher';
+import { Avatar } from '../profils/Avatar';
+import { activeProfile } from '../../store/profiles';
+import { useApp } from '../../store/useApp';
 
 interface Props {
   data: AppData;
   onNavigate: (t: Tab) => void;
   onAdd: () => void;
   onOpenTx: (tx: Transaction) => void;
+  onProfiles: () => void;
   /** Ouvre Budget sur un mois donné. */
   onOpenBudget: (month: Month) => void;
 }
@@ -57,7 +61,9 @@ function DeltaPill({ value, suffix, onDark = false }: { value: number; suffix: s
   );
 }
 
-export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx, onOpenBudget }: Props) {
+export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx, onOpenBudget, onProfiles }: Props) {
+  const profileIndex = useApp((st) => st.profiles);
+  const profile = activeProfile(profileIndex);
   const { transactions, accounts, checkingStartBalance } = data;
   const now = currentMonth();
   const [month, setMonth] = useState<Month>(() => defaultReviewMonth(transactions, now));
@@ -113,17 +119,24 @@ export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx, onOpenBudget 
       <header className="rise flex items-end justify-between px-1 pt-2">
         <div>
           <p className="text-[13px] font-medium text-muted">{inProgress ? 'Mois en cours' : 'Bilan du mois'}</p>
-          <h1 className="mt-0.5 text-[24px] font-extrabold tracking-tight">Bonjour</h1>
+          <h1 className="mt-0.5 text-[24px] font-extrabold tracking-tight">
+            Bonjour{profileIndex.profiles.length > 1 || profile.name !== 'Moi' ? ` ${profile.name}` : ''}
+          </h1>
         </div>
-        {data.mode === 'demo' && (
-          <button
-            type="button"
-            onClick={() => onNavigate('compte')}
-            className="press min-h-8 rounded-full bg-surface px-3 text-[12px] font-bold text-saving shadow-card"
-          >
-            Mode exemple
+        <div className="flex items-center gap-2">
+          {data.mode === 'demo' && (
+            <button
+              type="button"
+              onClick={() => onNavigate('compte')}
+              className="press min-h-8 rounded-full bg-surface px-3 text-[12px] font-bold text-saving shadow-card"
+            >
+              Mode exemple
+            </button>
+          )}
+          <button type="button" onClick={onProfiles} aria-label={`Profil : ${profile.name}. Changer de profil`} className="press rounded-full shadow-card">
+            <Avatar profile={profile} size={40} />
           </button>
-        )}
+        </div>
       </header>
 
       <div className="rise">

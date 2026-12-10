@@ -7,6 +7,8 @@ import { findCategory } from '../../data/categories';
 import { removeRule } from '../../store/actions';
 import { backupFileName, parseBackup, serializeBackup } from '../../store/backup';
 import { useApp } from '../../store/useApp';
+import { activeProfile } from '../../store/profiles';
+import { Avatar } from '../profils/Avatar';
 import type { AppData } from '../../store/types';
 
 const THEMES = [
@@ -15,7 +17,9 @@ const THEMES = [
   { id: 'auto', label: 'Auto' },
 ] as const;
 
-export function CompteScreen({ onImport }: { onImport: () => void }) {
+export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; onProfiles: () => void }) {
+  const profileIndex = useApp((st) => st.profiles);
+  const profile = activeProfile(profileIndex);
   const data = useApp((s) => s.data);
   const reset = useApp((s) => s.reset);
   const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice());
@@ -42,6 +46,19 @@ export function CompteScreen({ onImport }: { onImport: () => void }) {
   return (
     <div className="flex flex-col gap-3.5">
       <h1 className="rise px-1 pt-2 text-[24px] font-extrabold tracking-tight">Compte</h1>
+
+      <button type="button" onClick={onProfiles} className="press rise text-left">
+        <Card className="flex items-center gap-3.5 p-5">
+          <Avatar profile={profile} size={44} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-extrabold">{profile.name}</span>
+            <span className="block text-[12px] text-muted">
+              {profileIndex.profiles.length > 1 ? `${profileIndex.profiles.length} profils sur cet appareil · changer` : 'Renommer, ou ajouter un profil (ex. ta copine)'}
+            </span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
+        </Card>
+      </button>
 
       <button type="button" onClick={onImport} className="press rise text-left">
         <Card className="flex items-center gap-3.5 p-5">
@@ -196,7 +213,7 @@ export function CompteScreen({ onImport }: { onImport: () => void }) {
             onClick={() => setConfirm(true)}
             className="press min-h-11 rounded-2xl border border-line text-[13px] font-bold text-danger"
           >
-            {data?.mode === 'demo' ? 'Effacer les exemples et recommencer' : 'Tout effacer et recommencer'}
+            {data?.mode === 'demo' ? 'Effacer les exemples et recommencer' : `Effacer les données de ${profile.name}`}
           </button>
         )}
       </Card>
