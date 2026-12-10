@@ -249,6 +249,11 @@ export function App() {
             }
             setToast({ text: message, onUndo: () => apply(() => before) });
           }}
+          onApply={(fn, message) => {
+            const before = data;
+            apply(fn);
+            setToast({ text: message, onUndo: () => apply(() => before) });
+          }}
         />
       )}
       {panel?.kind === 'checking' && (

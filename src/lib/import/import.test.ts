@@ -15,6 +15,7 @@ import {
   merchantKey,
   parseAmountText,
   parseCsvStatement,
+  parseCsvStatements,
   parseOfxStatement,
   parseShortDate,
   parseStatementLines,
@@ -101,7 +102,63 @@ describe('CSV et OFX', () => {
     const st = parseCsvStatement(csv);
     expect(st.ops).toEqual([
       { date: '2026-12-28', label: 'CARTE X1234 27/12 CARREFOUR', details: ['LYON'], amount: -12.5 },
-      { date: '2027-01-02', label: 'VIREMENT EN VOTRE FAVEUR', details: ['ACME SAS'], amount: 1500 },
+      { date: '2027-01-02', label: 'Virement ACME SAS', details: [], amount: 1500 },
+    ]);
+  });
+  it('lit un export Crédit Agricole qui contient plusieurs comptes (faux fichier)', () => {
+    const q = (s: string) => `"${s}"`;
+    const csv = [
+      'Téléchargement du 10/12/2026;',
+      '',
+      '',
+      'M.       DUPONT JEAN',
+      'Compte de Dépôt carte n° 12345678901;',
+      'Solde au 10/12/2026 1 088,89 ',
+      '',
+      'Liste des opérations du compte entre le 01/01/2026 et le 10/12/2026;',
+      '',
+      "Date d'opération;Libellé;Débit euros;Crédit euros;",
+      `10/12/2026;${q('Paiement par carte\nX1234 CARREFOUR CITY LYON  09/12 - Carrefour City\n\n\n')};7,93;;`,
+      `09/12/2026;${q('Virement en votre faveur\nVIR INST de ACME - Paie novembre 2026 - DUPONT JEAN\nREF123')};;2 150,00;`,
+      `08/12/2026;${q('Virement émis\nWero vers ALICE MARTIN\n01a2417ea0b4795a956a1ee2e665fd72')};6,85;;`,
+      `08/12/2026;${q('Virement émis\n98765432100')};300,00;;`,
+      `07/12/2026;${q('Retrait au distributeur\nX1234 LYON      06/12 17H43 - Carrefour')};20,00;;`,
+      '',
+      '',
+      'Livret A carte n° 98765432100',
+      '',
+      'Solde au 10/12/2026 11 260,25 ',
+      '',
+      'Liste des opérations du compte entre le 01/01/2026 et le 10/12/2026;',
+      '',
+      "Date d'opération;Libellé;Débit euros;Crédit euros;",
+      `08/12/2026;${q('Virement en votre faveur\nDE M.       DUPONT JEAN')};;300,00;`,
+      '',
+      'Compte espèce PEA carte n° 55544433322',
+      'Solde au 10/12/2026 2,20 ',
+      "Date d'opération;Libellé;Débit euros;Crédit euros;",
+      `04/12/2026;${q('Achat en bourse\nIS.MSCI WLD SW.PEA UC.ETF EUR')};306,11;;`,
+      `02/12/2026;${q("Versement d'espèces\n55544433322")};;300,00;`,
+    ].join('\r\n');
+    const [courant, livret, pea, ...rest] = parseCsvStatements(csv);
+    expect(rest).toEqual([]);
+    expect(courant).toMatchObject({ holder: 'M. DUPONT JEAN', accountLabel: 'Compte de Dépôt', accountNumber: '12345678901', closingBalance: 1088.89, closingDate: '2026-12-10' });
+    expect(courant!.ops.map((o) => [o.label, o.amount])).toEqual([
+      ['Carte X1234 CARREFOUR CITY LYON 09/12', -7.93],
+      ['Virement VIR INST de ACME', 2150],
+      ['Virement Wero vers ALICE MARTIN', -6.85],
+      ['Virement 98765432100', -300],
+      ['Ret DAB X1234 LYON 06/12 17H43', -20],
+    ]);
+    expect(courant!.ops.map((o) => merchantKey(o.label))).toEqual(['CARREFOUR CITY LYON', 'ACME', 'WERO ALICE MARTIN', '98765432100', 'RET DAB LYON']);
+    expect(statementKind(courant!)).toBe('checking');
+    expect(livret).toMatchObject({ accountLabel: 'Livret A', accountNumber: '98765432100', closingBalance: 11260.25, holder: 'M. DUPONT JEAN' });
+    expect(statementKind(livret!)).toBe('livret');
+    expect(livret!.ops).toEqual([{ date: '2026-12-08', label: 'Virement DE M. DUPONT JEAN', details: [], amount: 300 }]);
+    expect(statementKind(pea!)).toBe('pea');
+    expect(pea!.ops.map((o) => classifySavingsOp(o))).toEqual([
+      { kind: 'buy', label: 'IS.MSCI WLD SW.PEA UC.ETF EUR' },
+      { kind: 'deposit', label: 'Versement' },
     ]);
   });
   it('lit un CSV à colonne Montant signée', () => {

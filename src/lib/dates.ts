@@ -17,6 +17,9 @@ export function formatDay(isoDate: string, now: Date = new Date()): string {
   return dayFmt.format(new Date(`${isoDate}T12:00:00`));
 }
 
+/** « 3 déc » : date courte, sans « Aujourd'hui » ni point final. */
+export const shortDate = (isoDate: string): string => dayFmt.format(new Date(`${isoDate}T12:00:00`)).replace(/\.$/, '');
+
 const monthOnly = new Intl.DateTimeFormat('fr-FR', { month: 'long' });
 const monthShort = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
 
