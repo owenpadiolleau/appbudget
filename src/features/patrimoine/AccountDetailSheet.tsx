@@ -3,18 +3,26 @@ import { useState } from 'react';
 import { Field } from '../../components/ui/Field';
 import { Sheet } from '../../components/ui/Sheet';
 import { accountIcon } from '../../data/accountIcons';
+import { CountUp } from '../../components/ui/CountUp';
+import { Segmented } from '../../components/ui/Segmented';
 import {
+  ASSET_LABEL,
   accountGain,
   accountGainPct,
   accountValue,
+  assetKind,
+  guessCoinId,
   holdingGain,
   holdingGainPct,
   holdingValue,
   isPortfolio,
+  portfolioSummary,
   type Account,
+  type AssetKind,
   type Holding,
 } from '../../lib/finance';
-import { formatEUR, formatPct, formatSigned } from '../../lib/format';
+import { searchCoin } from '../../lib/prices';
+import { formatEUR, formatEURRound, formatPct, formatSigned } from '../../lib/format';
 import { parseAmount } from '../../lib/parse';
 import { sellHoldingIn, updateAccount, upsertHolding } from '../../store/actions';
 import { useApp } from '../../store/useApp';
@@ -33,12 +41,21 @@ type Mode =
   | { kind: 'view' }
   | { kind: 'value' }
   | { kind: 'cash' }
+  | { kind: 'deposited' }
   | { kind: 'holding'; holding?: Holding; prefill?: { name: string; invested: number } }
   | { kind: 'price'; holding: Holding }
   | { kind: 'sell'; holding: Holding };
 
 const gainColor = (n: number) => (n >= 0 ? 'var(--income)' : 'var(--danger)');
 const toText = (n: number) => String(n).replace('.', ',');
+const timeFmt = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
+
+/** « En direct · 23:05 » pour une crypto suivie, sinon « Cours du 10 déc. ». */
+function priceNote(h: Holding): string {
+  if (h.coinId) return h.priceAt ? `En direct · ${timeFmt.format(new Date(h.priceAt))}` : 'En direct';
+  return h.priceAt ? `Cours du ${dayFmt.format(new Date(h.priceAt))}` : 'Cours saisi à la main';
+}
 
 /** Détail d'un compte : valeur, objectif, et pour un compte-titres ses lignes. */
 export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport }: Props) {
@@ -49,6 +66,8 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
   const portfolio = isPortfolio(account);
   const gain = accountGain(account);
   const gainPct = accountGainPct(account);
+  const txs = useApp((st) => st.data?.transactions);
+  const summary = portfolio ? portfolioSummary(account, txs ?? []) : null;
 
   return (
     <Sheet label={account.name} onClose={onClose}>
@@ -64,13 +83,62 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
         </div>
 
         <div className="flex flex-col gap-1">
-          <span className="tabular text-[38px] leading-tight font-extrabold tracking-tight">{formatEUR(value)}</span>
-          {portfolio && (account.holdings?.length ?? 0) > 0 && (
-            <span className="tabular text-[13px] font-bold" style={{ color: gainColor(gain) }}>
-              {formatSigned(gain)} · {formatPct(gainPct)} de plus-value
+          <span className="tabular text-[38px] leading-tight font-extrabold tracking-tight">
+            <CountUp value={value} format={formatEUR} />
+          </span>
+          {summary?.gain != null ? (
+            <span className="tabular text-[13px] font-bold" style={{ color: gainColor(summary.gain) }}>
+              {formatSigned(summary.gain)} · {formatPct(summary.gainPct)} depuis tes versements
             </span>
+          ) : (
+            portfolio &&
+            (account.holdings?.length ?? 0) > 0 && (
+              <span className="tabular text-[13px] font-bold" style={{ color: gainColor(gain) }}>
+                {formatSigned(gain)} · {formatPct(gainPct)} de plus-value
+              </span>
+            )
           )}
         </div>
+
+        {summary && (
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => setMode({ kind: 'deposited' })}
+              aria-label="Total versé, modifier ce qui a été versé avant tes relevés"
+              className="press rounded-2xl bg-surface-2 p-3 text-left"
+            >
+              <p className="text-[11px] font-bold text-muted">Versé</p>
+              <p className="tabular text-[15px] font-extrabold">{summary.deposited === null ? '—' : formatEURRound(summary.deposited)}</p>
+            </button>
+            <div className="rounded-2xl bg-surface-2 p-3">
+              <p className="text-[11px] font-bold text-muted">Placé</p>
+              <p className="tabular text-[15px] font-extrabold">{formatEURRound(summary.holdingsValue + summary.untracked)}</p>
+            </div>
+            <div className="rounded-2xl bg-surface-2 p-3">
+              <p className="text-[11px] font-bold text-muted">Liquidités</p>
+              <p className="tabular text-[15px] font-extrabold">{formatEURRound(summary.cash)}</p>
+            </div>
+          </div>
+        )}
+        {summary && summary.untracked > 0 && mode.kind === 'view' && (
+          <p className="rounded-2xl bg-surface-2 p-3 text-[12px] text-muted">
+            {formatEUR(summary.untracked)} achetés d'après tes relevés sont comptés à leur prix d'achat. Touche « Suivre sa valeur » sur une
+            ligne plus bas et donne son nombre de titres pour voir son vrai cours.
+          </p>
+        )}
+        {mode.kind === 'deposited' && (
+          <AmountForm
+            label="Déjà versé avant tes relevés importés"
+            initial={toText(account.depositedBefore ?? 0)}
+            onCancel={() => setMode({ kind: 'view' })}
+            onSubmit={(v) => {
+              apply((d) => updateAccount(d, account.id, { depositedBefore: v }));
+              setMode({ kind: 'view' });
+              onToast('Total versé mis à jour');
+            }}
+          />
+        )}
 
         {account.goal !== undefined && <GoalBar value={value} goal={account.goal} />}
 
@@ -105,7 +173,15 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
                 Ajoute tes actions, ETF ou cryptos pour suivre leur plus-value.
               </p>
             )}
-            {(account.holdings ?? []).map((h) => {
+            {(summary?.byKind ?? []).map((group) => (
+              <div key={group.kind} className="flex flex-col gap-2">
+                {(summary?.byKind.length ?? 0) > 1 && (
+                  <p className="flex justify-between pt-1 text-[12px] font-bold text-muted">
+                    <span>{ASSET_LABEL[group.kind]}</span>
+                    <span className="tabular">{formatEUR(group.value)}</span>
+                  </p>
+                )}
+            {group.holdings.map((h) => {
               const g = holdingGain(h);
               const editingThis = (mode.kind === 'price' || mode.kind === 'sell') && mode.holding.id === h.id;
               return (
@@ -115,6 +191,10 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
                       <p className="truncate text-[14px] font-bold">{h.name}</p>
                       <p className="tabular text-[12px] text-muted">
                         {toText(h.quantity)} × {formatEUR(h.costPrice)} (prix d’achat)
+                      </p>
+                      <p className="flex items-center gap-1 text-[11px] font-semibold text-muted">
+                        {h.coinId && <span className="size-1.5 rounded-full bg-income" aria-hidden="true" />}
+                        {priceNote(h)}
                       </p>
                     </div>
                     <div className="text-right">
@@ -130,7 +210,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
                       initial={toText(h.price)}
                       onCancel={() => setMode({ kind: 'view' })}
                       onSubmit={(v) => {
-                        apply((d) => upsertHolding(d, account.id, { ...h, price: v }));
+                        apply((d) => upsertHolding(d, account.id, { ...h, price: v, priceAt: new Date().toISOString() }));
                         setMode({ kind: 'view' });
                       }}
                     />
@@ -172,6 +252,8 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
                 </div>
               );
             })}
+              </div>
+            ))}
 
             <div className="flex items-center justify-between rounded-2xl bg-surface-2 p-3.5">
               <div>
@@ -283,6 +365,9 @@ function HoldingForm({
     if (prefill && n !== null && n > 0) setCost(toText(Math.round((prefill.invested / n) * 100) / 100));
   };
   const [price, setPrice] = useState(holding ? toText(holding.price) : '');
+  const [kindChoice, setKind] = useState<AssetKind | null>(holding?.asset ?? null);
+  const kind = kindChoice ?? assetKind({ name, coinId: holding?.coinId });
+  const [busy, setBusy] = useState(false);
   const q = parseAmount(qty);
   const c = parseAmount(cost);
   const p = price.trim() === '' ? c : parseAmount(price);
@@ -291,10 +376,23 @@ function HoldingForm({
   return (
     <form
       className="flex flex-col gap-3 rounded-2xl border border-line p-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         if (!valid || q === null || c === null || p === null) return;
-        onSubmit({ id: holding?.id ?? crypto.randomUUID(), name: name.trim(), quantity: q, costPrice: c, price: p });
+        const base: Holding = { id: holding?.id ?? crypto.randomUUID(), name: name.trim(), quantity: q, costPrice: c, price: p, asset: kind };
+        if (price.trim() !== '' && (!holding || p !== holding.price)) base.priceAt = new Date().toISOString();
+        else if (holding?.priceAt) base.priceAt = holding.priceAt;
+        if (kind === 'crypto') {
+          // Cours en direct : identifiant connu, sinon recherche par nom (hors ligne, la ligne reste manuelle).
+          let coinId = holding?.coinId ?? guessCoinId(name);
+          if (!coinId) {
+            setBusy(true);
+            coinId = (await searchCoin(name).catch(() => undefined))?.id;
+            setBusy(false);
+          }
+          if (coinId) base.coinId = coinId;
+        }
+        onSubmit(base);
       }}
     >
       <p className="text-[15px] font-extrabold">{holding ? 'Modifier la ligne' : 'Nouvelle ligne'}</p>
@@ -304,16 +402,34 @@ function HoldingForm({
         </p>
       )}
       <Field label="Nom" value={name} onChange={setName} placeholder="ETF MSCI World, Bitcoin…" autoFocus maxLength={40} />
+      <Segmented<AssetKind>
+        label="Type de ligne"
+        options={[
+          { id: 'etf', label: 'ETF' },
+          { id: 'stock', label: 'Action' },
+          { id: 'crypto', label: 'Crypto' },
+        ]}
+        value={kind}
+        onChange={setKind}
+      />
       <div className="grid grid-cols-2 gap-3">
         <Field label="Quantité" value={qty} onChange={setQty} inputMode="decimal" placeholder="10" />
         <Field label="Prix d’achat" value={cost} onChange={setCost} inputMode="decimal" placeholder="95" suffix="€" />
       </div>
-      <Field label="Cours actuel" value={price} onChange={setPrice} inputMode="decimal" placeholder="= prix d’achat" suffix="€" hint="Facultatif. À mettre à jour quand tu veux." />
+      <Field
+        label="Cours actuel"
+        value={price}
+        onChange={setPrice}
+        inputMode="decimal"
+        placeholder="= prix d’achat"
+        suffix="€"
+        hint={kind === 'crypto' ? 'Facultatif : le cours se met à jour tout seul, en direct.' : 'Facultatif. À mettre à jour quand tu veux, en touchant « Cours ».'}
+      />
       <div className="flex gap-2">
         <button type="button" onClick={onCancel} className="press min-h-11 flex-1 rounded-2xl bg-surface-2 text-[13px] font-bold">
           Annuler
         </button>
-        <button type="submit" disabled={!valid} className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-accent-ink disabled:opacity-40">
+        <button type="submit" disabled={!valid || busy} className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-accent-ink disabled:opacity-40">
           {holding ? 'Enregistrer' : 'Ajouter'}
         </button>
       </div>
