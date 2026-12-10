@@ -19,8 +19,9 @@ import { PatrimoineScreen } from './features/patrimoine/PatrimoineScreen';
 import { QuickEntrySheet } from './features/saisie/QuickEntrySheet';
 import { AddMenuSheet } from './features/ajout/AddMenuSheet';
 import { fetchCryptoPrices } from './lib/prices';
+import { refreshQuotes } from './lib/stockQuotes';
 import { applyTheme, watchSystemTheme } from './lib/theme';
-import { checkingBalance, currentMonth, liveCoinIds, withLivePrices, type Transaction, type TxType } from './lib/finance';
+import { checkingBalance, currentMonth, liveCoinIds, liveTickers, withLivePrices, withTickerPrices, type Transaction, type TxType } from './lib/finance';
 import { addAccount, findStored, removeAccount, replaceAccount, setCheckingBalance } from './store/actions';
 import { useApp } from './store/useApp';
 
@@ -114,6 +115,25 @@ export function App() {
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [coinKey, apply]);
+
+  // Cours des actions et ETF (clé gratuite de l'utilisateur) : au plus toutes les 2 h, dans la limite du quota du jour.
+  const tickerKey = data ? liveTickers(data.accounts).join(',') : '';
+  useEffect(() => {
+    if (!tickerKey) return;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      refreshQuotes(tickerKey.split(','))
+        .then((r) => {
+          if (!('prices' in r)) return;
+          const at = new Date().toISOString();
+          apply((d) => ({ ...d, accounts: withTickerPrices(d.accounts, r.prices, at) }));
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, [tickerKey, apply]);
 
   // Sur ordi : un relevé glissé n'importe où dans l'app ouvre l'import.
   const ready = Boolean(data);

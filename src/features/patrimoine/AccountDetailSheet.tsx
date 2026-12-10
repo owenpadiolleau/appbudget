@@ -1,4 +1,4 @@
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { Field } from '../../components/ui/Field';
 import { Sheet } from '../../components/ui/Sheet';
@@ -16,12 +16,15 @@ import {
   holdingGainPct,
   holdingValue,
   isPortfolio,
+  liveTickers,
+  withTickerPrices,
   portfolioSummary,
   type Account,
   type AssetKind,
   type Holding,
 } from '../../lib/finance';
 import { searchCoin } from '../../lib/prices';
+import { getQuotesKey, quotesLeft, refreshQuotes, searchSecurities, type Security } from '../../lib/stockQuotes';
 import { formatEUR, formatEURRound, formatPct, formatSigned } from '../../lib/format';
 import { parseAmount } from '../../lib/parse';
 import { sellHoldingIn, updateAccount, upsertHolding } from '../../store/actions';
@@ -51,11 +54,23 @@ const toText = (n: number) => String(n).replace('.', ',');
 const timeFmt = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
 
-/** « En direct · 23:05 » pour une crypto suivie, sinon « Cours du 10 déc. ». */
+const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
+
+/** « En direct · 23:05 » pour une crypto, « Cours différé · 15:40 » pour un titre suivi, sinon « Cours du 10 déc. ». */
 function priceNote(h: Holding): string {
   if (h.coinId) return h.priceAt ? `En direct · ${timeFmt.format(new Date(h.priceAt))}` : 'En direct';
+  if (h.ticker) {
+    if (!h.priceAt) return `${h.ticker} · cours à venir`;
+    return isToday(h.priceAt) ? `${h.ticker} · cours différé · ${timeFmt.format(new Date(h.priceAt))}` : `${h.ticker} · cours du ${dayFmt.format(new Date(h.priceAt))}`;
+  }
   return h.priceAt ? `Cours du ${dayFmt.format(new Date(h.priceAt))}` : 'Cours saisi à la main';
 }
+
+const SKIPPED: Record<'no-key' | 'recent' | 'quota', string> = {
+  'no-key': 'Ajoute ta clé dans Réglages, « Cours de la bourse ».',
+  recent: 'Cours déjà à jour.',
+  quota: 'Plus assez de cours gratuits aujourd’hui : réessaie demain.',
+};
 
 /** Détail d'un compte : valeur, objectif, et pour un compte-titres ses lignes. */
 export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport }: Props) {
@@ -68,6 +83,24 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
   const gainPct = accountGainPct(account);
   const txs = useApp((st) => st.data?.transactions);
   const summary = portfolio ? portfolioSummary(account, txs ?? []) : null;
+  const tickers = liveTickers([account]);
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshNow = async () => {
+    setRefreshing(true);
+    try {
+      const r = await refreshQuotes(tickers, true);
+      if ('prices' in r) {
+        const at = new Date().toISOString();
+        apply((d) => ({ ...d, accounts: withTickerPrices(d.accounts, r.prices, at) }));
+        const n = Object.keys(r.prices).length;
+        onToast(n ? `${n} cours actualisé${n > 1 ? 's' : ''}` : 'Aucun cours reçu');
+      } else onToast(SKIPPED[r.skipped]);
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : 'Cours indisponibles');
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
     <Sheet label={account.name} onClose={onClose}>
@@ -167,7 +200,20 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
 
         {portfolio && (
           <section className="flex flex-col gap-2">
-            <h3 className="text-[15px] font-extrabold">Lignes</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[15px] font-extrabold">Lignes</h3>
+              {tickers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void refreshNow()}
+                  disabled={refreshing}
+                  className="press flex min-h-9 items-center gap-1.5 rounded-full bg-surface-2 px-3 text-[12px] font-bold disabled:opacity-50"
+                >
+                  <RefreshCw size={14} aria-hidden="true" className={refreshing ? 'animate-spin' : undefined} />
+                  {refreshing ? 'Actualisation…' : 'Actualiser les cours'}
+                </button>
+              )}
+            </div>
             {(account.holdings ?? []).length === 0 && (
               <p className="rounded-2xl bg-surface-2 p-4 text-center text-[13px] text-muted">
                 Ajoute tes actions, ETF ou cryptos pour suivre leur plus-value.
@@ -193,7 +239,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
                         {toText(h.quantity)} × {formatEUR(h.costPrice)} (prix d’achat)
                       </p>
                       <p className="flex items-center gap-1 text-[11px] font-semibold text-muted">
-                        {h.coinId && <span className="size-1.5 rounded-full bg-income" aria-hidden="true" />}
+                        {(h.coinId || h.ticker) && <span className="size-1.5 rounded-full bg-income" aria-hidden="true" />}
                         {priceNote(h)}
                       </p>
                     </div>
@@ -368,6 +414,7 @@ function HoldingForm({
   const [kindChoice, setKind] = useState<AssetKind | null>(holding?.asset ?? null);
   const kind = kindChoice ?? assetKind({ name, coinId: holding?.coinId });
   const [busy, setBusy] = useState(false);
+  const [ticker, setTicker] = useState(holding?.ticker ?? '');
   const q = parseAmount(qty);
   const c = parseAmount(cost);
   const p = price.trim() === '' ? c : parseAmount(price);
@@ -391,7 +438,7 @@ function HoldingForm({
             setBusy(false);
           }
           if (coinId) base.coinId = coinId;
-        }
+        } else if (ticker) base.ticker = ticker;
         onSubmit(base);
       }}
     >
@@ -412,6 +459,18 @@ function HoldingForm({
         value={kind}
         onChange={setKind}
       />
+      {kind !== 'crypto' && (
+        <TickerPicker
+          ticker={ticker}
+          initialQuery={name}
+          onPick={(sec, p) => {
+            setTicker(sec.symbol);
+            if (!name.trim()) setName(sec.name.slice(0, 40));
+            if (p !== undefined) setPrice(toText(p));
+          }}
+          onClear={() => setTicker('')}
+        />
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Quantité" value={qty} onChange={setQty} inputMode="decimal" placeholder="10" />
         <Field label="Prix d’achat" value={cost} onChange={setCost} inputMode="decimal" placeholder="95" suffix="€" />
@@ -423,7 +482,11 @@ function HoldingForm({
         inputMode="decimal"
         placeholder="= prix d’achat"
         suffix="€"
-        hint={kind === 'crypto' ? 'Facultatif : le cours se met à jour tout seul, en direct.' : 'Facultatif. À mettre à jour quand tu veux, en touchant « Cours ».'}
+        hint={
+          kind === 'crypto' || ticker
+            ? 'Facultatif : le cours se met à jour tout seul.'
+            : 'Facultatif. À mettre à jour quand tu veux, en touchant « Cours ».'
+        }
       />
       <div className="flex gap-2">
         <button type="button" onClick={onCancel} className="press min-h-11 flex-1 rounded-2xl bg-surface-2 text-[13px] font-bold">
@@ -434,5 +497,123 @@ function HoldingForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/** Choix du titre coté (Vinci, ETF Monde…) pour que son cours se mette à jour tout seul. */
+function TickerPicker({
+  ticker,
+  initialQuery,
+  onPick,
+  onClear,
+}: {
+  ticker: string;
+  initialQuery: string;
+  onPick: (sec: Security, price?: number) => void;
+  onClear: () => void;
+}) {
+  const key = getQuotesKey();
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Security[] | null>(null);
+  const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false });
+
+  if (!key) {
+    return (
+      <p className="rounded-2xl bg-surface-2 p-3 text-[12px] text-muted">
+        Pour que le cours se mette à jour tout seul, ajoute ta clé gratuite dans Réglages, « Cours de la bourse ».
+      </p>
+    );
+  }
+  if (ticker) {
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-2xl bg-surface-2 p-3">
+        <p className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold">
+          <span className="size-1.5 shrink-0 rounded-full bg-income" aria-hidden="true" />
+          <span className="truncate">Cours suivi : {ticker}</span>
+        </p>
+        <button type="button" onClick={onClear} aria-label="Ne plus suivre ce cours" className="press flex size-9 items-center justify-center rounded-full bg-surface">
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+
+  const search = async () => {
+    const text = (query || initialQuery).trim();
+    if (!text) return;
+    setState({ busy: true });
+    try {
+      const found = (await searchSecurities(text, key)).filter((r) => r.currency === 'EUR');
+      setResults(found);
+      setState({ busy: false, error: found.length ? undefined : 'Aucun titre coté en euros trouvé. Essaie le code ISIN (sur ton relevé).' });
+    } catch (e) {
+      setState({ busy: false, error: e instanceof Error ? e.message : 'Recherche impossible.' });
+    }
+  };
+
+  const pick = async (sec: Security) => {
+    setState({ busy: true });
+    let price: number | undefined;
+    if (quotesLeft() > 0) {
+      const r = await refreshQuotes([sec.symbol], true).catch(() => null);
+      if (r && 'prices' in r) price = r.prices[sec.symbol];
+    }
+    setState({ busy: false });
+    setResults(null);
+    onPick(sec, price);
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field
+            label="Cours automatique (facultatif)"
+            value={query}
+            onChange={setQuery}
+            placeholder={initialQuery || 'Nom, code ou ISIN'}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void search();
+              }
+            }}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => void search()}
+          disabled={state.busy || !(query || initialQuery).trim()}
+          aria-label="Chercher le titre"
+          className="press flex size-12 shrink-0 items-center justify-center rounded-2xl bg-surface-2 disabled:opacity-40"
+        >
+          <Search size={18} aria-hidden="true" />
+        </button>
+      </div>
+      {state.busy && <p className="text-[12px] text-muted">Recherche…</p>}
+      {state.error && <p className="text-[12px] font-semibold text-danger">{state.error}</p>}
+      {results && results.length > 0 && (
+        <ul className="flex flex-col gap-1.5" aria-label="Titres trouvés">
+          {results.map((r) => (
+            <li key={r.symbol}>
+              <button
+                type="button"
+                onClick={() => void pick(r)}
+                className="press flex w-full items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2.5 text-left"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-bold">{r.name}</span>
+                  <span className="block text-[11px] text-muted">
+                    {r.symbol}
+                    {r.isin ? ` · ${r.isin}` : ''}
+                  </span>
+                </span>
+                <span className="shrink-0 text-[12px] font-bold">Choisir</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

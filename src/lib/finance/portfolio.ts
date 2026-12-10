@@ -111,3 +111,21 @@ export function withLivePrices(accounts: readonly Account[], prices: Readonly<Re
     };
   });
 }
+
+/** Symboles des actions et ETF à cours automatique, tous comptes confondus. */
+export const liveTickers = (accounts: readonly Account[]): string[] =>
+  [...new Set(accounts.flatMap((a) => (a.holdings ?? []).map((h) => h.ticker?.toUpperCase()).filter((t): t is string => !!t)))].sort();
+
+/** Applique des cours d'actions / ETF (par symbole) aux lignes concernées. */
+export function withTickerPrices(accounts: readonly Account[], prices: Readonly<Record<string, number>>, at: string): Account[] {
+  return accounts.map((a) => {
+    if (!a.holdings?.some((h) => h.ticker && prices[h.ticker.toUpperCase()] !== undefined)) return a;
+    return {
+      ...a,
+      holdings: a.holdings.map((h) => {
+        const p = h.ticker ? prices[h.ticker.toUpperCase()] : undefined;
+        return p !== undefined && p > 0 ? { ...h, price: p, priceAt: at } : h;
+      }),
+    };
+  });
+}

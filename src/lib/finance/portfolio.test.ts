@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assetKind, guessCoinId, liveCoinIds, portfolioSummary, withLivePrices } from './portfolio';
+import { assetKind, guessCoinId, liveCoinIds, liveTickers, portfolioSummary, withLivePrices, withTickerPrices } from './portfolio';
 import type { Account, Transaction } from './types';
 
 const pea: Account = {
@@ -80,5 +80,14 @@ describe('achats lus dans les relevés', () => {
     // Une fois Vinci suivie avec son nombre de titres, elle compte à son cours.
     const tracked = { ...fromStatements, holdings: [{ id: 'v', name: 'Vinci', quantity: 1, costPrice: 110.48, price: 120 }] };
     expect(portfolioSummary(tracked).value).toBe(428.31);
+  });
+});
+
+describe('cours des actions et ETF', () => {
+  it('met à jour les lignes qui ont un symbole', () => {
+    const withTickers: Account = { ...pea, holdings: pea.holdings!.map((h) => (h.id === 'h2' ? { ...h, ticker: 'dg.pa' } : h)) };
+    expect(liveTickers([withTickers])).toEqual(['DG.PA']);
+    const [after] = withTickerPrices([withTickers], { 'DG.PA': 130 }, '2026-12-10T15:00');
+    expect(after!.holdings!.map((h) => h.price)).toEqual([33, 130]);
   });
 });

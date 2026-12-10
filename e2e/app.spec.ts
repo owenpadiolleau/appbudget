@@ -222,6 +222,62 @@ test('PEA : versé, achats des relevés comptés, ligne crypto au cours en direc
   await expect(dlg.getByText('1 100,00 €')).toBeVisible();
 });
 
+test('PEA : clé de cours, titre choisi par recherche, cours actualisé', async ({ page }) => {
+  // Service de cours simulé (EODHD), interrogé depuis l'appareil avec la clé de l'utilisateur.
+  let vinci = 110;
+  const cors = { 'access-control-allow-origin': '*' };
+  await page.route('https://eodhd.com/api/**', (route) => {
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get('api_token')).toBe('demo-key-123');
+    if (url.pathname.includes('/search/'))
+      return route.fulfill({
+        headers: cors,
+        json: [
+          { Code: 'VCISY', Exchange: 'US', Name: 'Vinci ADR', Currency: 'USD' },
+          { Code: 'DG', Exchange: 'PA', Name: 'Vinci SA', Currency: 'EUR', ISIN: 'FR0000125486' },
+        ],
+      });
+    return route.fulfill({ headers: cors, json: { code: 'DG.PA', close: vinci } });
+  });
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Tout saisir à la main/ }).click();
+  await page.getByRole('button', { name: "C'est parti" }).click();
+
+  await tab(page, 'Réglages').click();
+  await page.getByLabel('Clé EODHD').fill('demo-key-123');
+  await page.getByRole('button', { name: /Enregistrer et tester ma clé/ }).click();
+  await expect(page.getByText('Ça marche : Vinci cote 110,00 €')).toBeVisible();
+  await expect(page.getByText(/Il en reste 19 aujourd'hui/)).toBeVisible();
+
+  await plus(page).click();
+  await sheet(page).locator('input[type=file]').setInputFiles(pdf('pea.pdf', peaPdf()));
+  await sheet(page).getByRole('button', { name: /Créer mon PEA/ }).click();
+  await tab(page, 'Patrimoine').click();
+  await page.getByRole('button', { name: /PEA/ }).first().click();
+  const dlg = sheet(page);
+
+  vinci = 120;
+  await dlg.getByRole('button', { name: /Ajouter une action, un ETF/ }).click();
+  await dlg.getByLabel('Nom').fill('Vinci');
+  await dlg.getByRole('radio', { name: 'Action' }).click();
+  await dlg.getByRole('button', { name: 'Chercher le titre' }).click();
+  const found = dlg.getByRole('list', { name: 'Titres trouvés' });
+  await expect(found.getByRole('button')).toHaveCount(1); // seulement les titres en euros
+  await found.getByRole('button', { name: /Vinci SA/ }).click();
+  await expect(dlg.getByText('Cours suivi : DG.PA')).toBeVisible();
+  await expect(dlg.getByLabel('Cours actuel')).toHaveValue('120');
+  await dlg.getByLabel('Quantité').fill('2');
+  await dlg.getByLabel('Prix d’achat').fill('100');
+  await dlg.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(dlg.getByText(/DG\.PA · cours différé/)).toBeVisible();
+  await expect(dlg.getByText('240,00 €').first()).toBeVisible();
+
+  vinci = 125;
+  await dlg.getByRole('button', { name: 'Actualiser les cours' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '1 cours actualisé' })).toBeVisible();
+  await expect(dlg.getByText('250,00 €').first()).toBeVisible();
+});
+
 test('saisie rapide : dépense puis revenu, avec annulation', async ({ page }) => {
   await onboard(page, ['Jean']);
   await page.getByRole('button', { name: /Tout saisir à la main/ }).click();
