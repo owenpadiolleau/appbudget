@@ -19,6 +19,7 @@ import {
 import { formatEUR, formatEURRound, formatPct } from '../../lib/format';
 import type { AppData } from '../../store/types';
 import { MonthSwitcher } from './MonthSwitcher';
+import { CountUp } from '../../components/ui/CountUp';
 
 interface Props {
   data: AppData;
@@ -68,7 +69,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
   };
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="stagger flex flex-col gap-3.5">
       <h1 className="rise px-1 pt-2 text-[24px] font-extrabold tracking-tight">Budget</h1>
       <div className="rise">
         <MonthSwitcher month={month} max={now} onChange={setMonth} />
@@ -85,7 +86,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
               style={{ color: s.result >= 0 ? 'var(--income)' : 'var(--danger)' }}
             >
               {s.result > 0 ? '+' : s.result < 0 ? '−' : ''}
-              {formatEURRound(Math.abs(s.result))}
+              <CountUp value={Math.abs(s.result)} format={formatEURRound} />
             </p>
           </div>
           <div className="shrink-0 rounded-2xl bg-surface-2 px-3 py-2 text-right">
@@ -111,7 +112,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
                 <div
-                  className="h-full rounded-full transition-[width] duration-700"
+                  className="grow-x h-full rounded-full transition-[width] duration-700"
                   style={{ width: `${(f.value / maxFlow) * 100}%`, background: f.color }}
                 />
               </div>
@@ -133,7 +134,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
                 segments={families.map((f) => ({ id: f.id, value: f.amount, color: tone(findFamily(f.id)?.tone ?? 'blue') }))}
               >
                 <span className="text-[11px] font-semibold text-muted">Dépenses</span>
-                <span className="tabular text-[22px] font-extrabold tracking-tight">{formatEURRound(s.expenses)}</span>
+                <span className="tabular text-[22px] font-extrabold tracking-tight"><CountUp value={s.expenses} format={formatEURRound} /></span>
                 {s.income > 0 && (
                   <span className="text-[11px] font-semibold text-muted">{formatPct(s.expenses / s.income)} des revenus</span>
                 )}
@@ -166,7 +167,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
                         </span>
                         <span className="flex items-center gap-2">
                           <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-                            <span className="block h-full rounded-full" style={{ width: `${Math.min(1, f.share) * 100}%`, background: color }} />
+                            <span className="grow-x block h-full rounded-full" style={{ width: `${Math.min(1, f.share) * 100}%`, background: color }} />
                           </span>
                           <span className="tabular w-12 text-right text-[11px] font-semibold text-muted">{formatPct(f.share)}</span>
                         </span>
@@ -178,7 +179,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
                       />
                     </button>
                     {expanded && (
-                      <ul className="rise mb-1 ml-[52px] flex flex-col gap-1 border-l-2 pl-3" style={{ borderColor: `color-mix(in srgb, ${color} 30%, transparent)` }}>
+                      <ul className="expand mb-1 ml-[52px] flex flex-col gap-1 border-l-2 pl-3" style={{ borderColor: `color-mix(in srgb, ${color} 30%, transparent)` }}>
                         {f.categories.map((c) => {
                           const CatIcon = findCategory(c.id)?.category.icon;
                           const catOpen = openCat === c.id;
@@ -206,7 +207,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
                                 />
                               </button>
                               {catOpen && (
-                                <ul className="rise mb-2 flex flex-col gap-0.5 rounded-2xl bg-surface-2 p-1.5" aria-label={`Opérations : ${c.label}`}>
+                                <ul className="expand mb-2 flex flex-col gap-0.5 rounded-2xl bg-surface-2 p-1.5" aria-label={`Opérations : ${c.label}`}>
                                   {shown.map((t) => (
                                     <li key={t.id}>
                                       <button

@@ -8,7 +8,7 @@ export function GoalBar({ value, goal }: { value: number; goal: number }) {
     <div className="flex flex-col gap-1">
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
         <div
-          className="h-full rounded-full transition-[width] duration-700"
+          className="grow-x h-full rounded-full transition-[width] duration-700"
           style={{ width: `${ratio * 100}%`, background: done ? 'var(--income)' : 'var(--precaution)' }}
         />
       </div>

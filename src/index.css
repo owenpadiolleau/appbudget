@@ -115,6 +115,25 @@ body {
 /* « Haptique visuelle » : léger enfoncement au toucher */
 .press { transition: transform 120ms ease, opacity 120ms ease; }
 .press:active { transform: scale(0.96); }
+@media (hover: hover) { .press:hover { filter: brightness(0.97); } }
+
+/* Barres qui se remplissent depuis la gauche à l'ouverture. */
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: none; } }
+.grow-x { transform-origin: left center; animation: grow-x 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Icône d'onglet qui rebondit légèrement quand on la choisit. */
+@keyframes tab-pop { 0% { transform: scale(0.8); } 60% { transform: scale(1.12); } 100% { transform: none; } }
+.tab-pop { animation: tab-pop 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Listes qui se déplient en douceur. */
+@keyframes expand { from { opacity: 0; transform: translateY(-6px); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+.expand { animation: expand 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Cartes d'un écran qui arrivent l'une après l'autre. */
+.stagger > .rise:nth-child(2), .stagger > * > .rise:nth-child(2) { animation-delay: 40ms; }
+.stagger > .rise:nth-child(3), .stagger > * > .rise:nth-child(3) { animation-delay: 80ms; }
+.stagger > .rise:nth-child(4), .stagger > * > .rise:nth-child(4) { animation-delay: 120ms; }
+.stagger > .rise:nth-child(n + 5), .stagger > * > .rise:nth-child(n + 5) { animation-delay: 160ms; }
 /* Navigation au clavier (ordi) : contour visible sur l'élément actif. */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
