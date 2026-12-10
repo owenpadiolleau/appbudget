@@ -28,3 +28,17 @@ export function removeTransaction(data: AppData, id: string): AppData {
   if (!tx) return data;
   return applySaving({ ...data, transactions: data.transactions.filter((t) => t.id !== baseId) }, tx, -1);
 }
+
+/**
+ * Modifie une opération : on annule l'ancienne puis on applique la nouvelle,
+ * ce qui garde les comptes d'épargne justes même si le montant ou le compte change.
+ */
+export function updateTransaction(data: AppData, id: string, next: Transaction): AppData {
+  const baseId = id.split('@')[0] ?? id;
+  const removed = removeTransaction(data, baseId);
+  return addTransaction(removed, { ...next, id: baseId });
+}
+
+/** Retrouve l'opération stockée derrière une instance (récurrente virtuelle « id@mois »). */
+export const findStored = (data: AppData, id: string): Transaction | undefined =>
+  data.transactions.find((t) => t.id === id.split('@')[0]);

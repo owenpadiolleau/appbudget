@@ -2,22 +2,30 @@ import { useCallback, useEffect, useState } from 'react';
 import { BottomNav, type Tab } from './components/BottomNav';
 import { Toast, type ToastState } from './components/ui/Toast';
 import { AccueilScreen } from './features/accueil/AccueilScreen';
+import { BudgetScreen } from './features/budget/BudgetScreen';
+import { TxDetailSheet } from './features/budget/TxDetailSheet';
 import { CompteScreen } from './features/compte/CompteScreen';
 import { Welcome } from './features/onboarding/Welcome';
 import { QuickEntrySheet } from './features/saisie/QuickEntrySheet';
 import { Soon } from './features/Soon';
 import { applyTheme, watchSystemTheme } from './lib/theme';
 import type { Transaction } from './lib/finance';
+import { findStored } from './store/actions';
 import { useApp } from './store/useApp';
 
 const SAVED_LABEL = { expense: 'Dépense ajoutée', income: 'Revenu ajouté', saving: 'Épargne ajoutée' } as const;
 
+/** Feuille ouverte : saisie, détail d'une opération (instance affichée) ou modification (opération stockée). */
+type Panel = { kind: 'add' } | { kind: 'detail'; tx: Transaction } | { kind: 'edit'; tx: Transaction } | null;
+
 export function App() {
   const data = useApp((s) => s.data);
   const hydrate = useApp((s) => s.hydrate);
+  const add = useApp((s) => s.add);
   const remove = useApp((s) => s.remove);
+  const update = useApp((s) => s.update);
   const [tab, setTab] = useState<Tab>('accueil');
-  const [entryOpen, setEntryOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
@@ -36,31 +44,57 @@ export function App() {
     window.scrollTo({ top: 0 });
   }, [tab]);
 
-  const closeEntry = useCallback(() => setEntryOpen(false), []);
+  const close = useCallback(() => setPanel(null), []);
+  const openAdd = useCallback(() => setPanel({ kind: 'add' }), []);
+  const openTx = useCallback((tx: Transaction) => setPanel({ kind: 'detail', tx }), []);
+
   const onSaved = useCallback(
-    (tx: Transaction) => {
-      setEntryOpen(false);
-      setToast({ text: SAVED_LABEL[tx.type], onUndo: () => remove(tx.id) });
+    (tx: Transaction, previous?: Transaction) => {
+      setPanel(null);
+      if (previous) setToast({ text: 'Opération modifiée', onUndo: () => update(previous.id, previous) });
+      else setToast({ text: SAVED_LABEL[tx.type], onUndo: () => remove(tx.id) });
     },
-    [remove],
+    [remove, update],
   );
 
   if (data === undefined) return null; // chargement (quelques millisecondes)
   if (data === null) return <Welcome />;
 
+  const deleteTx = (shown: Transaction) => {
+    const stored = findStored(data, shown.id);
+    if (!stored) return;
+    remove(stored.id);
+    setPanel(null);
+    setToast({ text: 'Opération supprimée', onUndo: () => add(stored) });
+  };
+
   return (
     <div className="mx-auto min-h-full max-w-md px-4 pb-32" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
       <main key={tab}>
-        {tab === 'accueil' && <AccueilScreen data={data} onNavigate={setTab} onAdd={() => setEntryOpen(true)} />}
-        {tab === 'budget' && <Soon title="Budget" step="l'étape 3" />}
-        {tab === 'patrimoine' && <Soon title="Patrimoine" step="l'étape 4" />}
+        {tab === 'accueil' && <AccueilScreen data={data} onNavigate={setTab} onAdd={openAdd} onOpenTx={openTx} />}
+        {tab === 'budget' && <BudgetScreen data={data} onOpenTx={openTx} onAdd={openAdd} />}
+        {tab === 'patrimoine' && <Soon title="Patrimoine" step="la prochaine étape" />}
         {tab === 'compte' && <CompteScreen />}
       </main>
 
       {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
 
-      <BottomNav tab={tab} onTab={setTab} onAdd={() => setEntryOpen(true)} />
-      {entryOpen && <QuickEntrySheet onClose={closeEntry} onSaved={onSaved} />}
+      <BottomNav tab={tab} onTab={setTab} onAdd={openAdd} />
+
+      {panel?.kind === 'add' && <QuickEntrySheet onClose={close} onSaved={onSaved} />}
+      {panel?.kind === 'edit' && <QuickEntrySheet key={panel.tx.id} editing={panel.tx} onClose={close} onSaved={onSaved} />}
+      {panel?.kind === 'detail' && (
+        <TxDetailSheet
+          tx={panel.tx}
+          targetName={data.accounts.find((a) => a.id === panel.tx.targetAccountId)?.name}
+          onClose={close}
+          onDelete={() => deleteTx(panel.tx)}
+          onEdit={() => {
+            const stored = findStored(data, panel.tx.id);
+            if (stored) setPanel({ kind: 'edit', tx: stored });
+          }}
+        />
+      )}
     </div>
   );
 }

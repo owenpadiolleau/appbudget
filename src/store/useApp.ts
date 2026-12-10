@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { demoData } from '../data/demo';
 import type { Transaction } from '../lib/finance';
-import { addTransaction, removeTransaction } from './actions';
+import { addTransaction, removeTransaction, updateTransaction } from './actions';
 import { indexedDbRepository } from './repository';
 import { emptyData, type AppData } from './types';
 
@@ -14,6 +14,7 @@ interface AppState {
   start: (mode: 'demo' | 'empty', checkingBalance?: number) => void;
   add: (tx: Transaction) => void;
   remove: (id: string) => void;
+  update: (id: string, tx: Transaction) => void;
   reset: () => Promise<void>;
 }
 
@@ -49,6 +50,7 @@ export const useApp = create<AppState>((setState, getState) => {
     },
     add: (tx) => update((d) => addTransaction(d, tx)),
     remove: (id) => update((d) => removeTransaction(d, id)),
+    update: (id, tx) => update((d) => updateTransaction(d, id, tx)),
     reset: async () => {
       await repo.clear();
       setState({ data: null });
