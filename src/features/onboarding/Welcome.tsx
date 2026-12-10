@@ -8,6 +8,7 @@ import type { BackupContent } from '../../store/backup';
 import { formatDay } from '../../lib/dates';
 import { useApp } from '../../store/useApp';
 import { Avatar } from '../profils/Avatar';
+import { Logo } from '../../components/Logo';
 import { ProfileSheet } from '../profils/ProfileSheet';
 
 interface Person {
@@ -49,21 +50,11 @@ export function Welcome({ onImport }: { onImport: () => void }) {
       {step === 'hello' && (
         <div className="flex flex-1 flex-col justify-between">
           <div className="rise flex flex-col gap-4 pt-6">
-            <div className="flex -space-x-3">
-              {['🦊', '🐼', '🐨'].map((e, i) => (
-                <span
-                  key={e}
-                  className="flex size-16 items-center justify-center rounded-full border-4 border-bg text-[30px]"
-                  style={{ background: `color-mix(in srgb, var(--tone-${PROFILE_TONES[i]}) 18%, var(--surface))` }}
-                >
-                  {e}
-                </span>
-              ))}
-            </div>
+            <Logo size={30} className="mb-4 self-start" />
             <h1 className="text-[34px] leading-tight font-extrabold tracking-tight">
-              Ton argent,
+              Chaque mois,
               <br />
-              enfin clair.
+              tu sais où tu en es.
             </h1>
             <p className="text-[15px] text-muted">
               Importe tes relevés, vois où part ton argent chaque mois et suis tes livrets et ton PEA. Tout reste sur ton appareil, rien n'est envoyé.

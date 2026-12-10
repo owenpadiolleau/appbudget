@@ -63,7 +63,7 @@ const fromB64url = (s: string) => fromB64(s.replace(/-/g, '+').replace(/_/g, '/'
 export async function registerBiometric(profileName: string): Promise<string> {
   const cred = (await navigator.credentials.create({
     publicKey: {
-      rp: { name: 'Budget & Patrimoine', id: location.hostname },
+      rp: { name: 'repère', id: location.hostname },
       user: { id: crypto.getRandomValues(new Uint8Array(16)), name: profileName, displayName: profileName },
       challenge: crypto.getRandomValues(new Uint8Array(32)),
       pubKeyCredParams: [

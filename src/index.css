@@ -1,81 +1,82 @@
 @import 'tailwindcss';
 
 /*
- * Design system « Lumière » : tokens en variables CSS, clair par défaut.
+ * Design system « repère » (charte : sable, ardoise, marine, corail ; héritier de « Lumière ») : tokens en variables CSS, clair par défaut.
  * Le mode sombre s'active via data-theme="dark" sur <html> (réglage Clair / Sombre / Auto, voir lib/theme.ts).
  */
 :root {
-  --bg: #f3f4f6;
+  --bg: #f6f1e9;
   --surface: #ffffff;
-  --surface-2: #f3f4f6;
-  --line: #eceef2;
-  --ink: #0e1a2b;
-  --muted: #5b6676;
-  --hero: #0e1a2b;
+  --surface-2: #efe8dc;
+  --line: #e8e0d2;
+  --ink: #1f2a33;
+  --muted: #57636d;
+  --hero: #1f2a33;
   --hero-ink: #ffffff;
-  --hero-muted: #aeb8c6;
-  --selected: #0e1a2b;
+  --hero-muted: #b9c2c9;
+  --selected: #1f2a33;
   --selected-ink: #ffffff;
-  --accent: #0b7f62;
+  --accent: #0b7458;
   --accent-ink: #ffffff;
   --danger-ink: #ffffff;
-  --income: #0b7a5a;
-  --expense: #c2410c;
-  --saving: #5b4bdb;
-  --precaution: #2563eb;
-  --warn: #b45309;
-  --danger: #dc2626;
-  --tone-orange: #c2410c;
-  --tone-amber: #b45309;
+  --income: #0b7458;
+  --expense: #a9472a;
+  --saving: #5a4fc4;
+  --precaution: #2158c4;
+  --warn: #9a4a0b;
+  --danger: #c0262d;
+  --tone-orange: #a9472a;
+  --tone-amber: #9a4a0b;
   --tone-blue: #1d4ed8;
   --tone-pink: #be185d;
   --tone-violet: #6d28d9;
-  --tone-teal: #0f766e;
+  --tone-teal: #0d6b64;
   --tone-red: #be123c;
   --tone-brown: #92400e;
   --tone-slate: #475569;
-  --shadow-card: 0 1px 2px rgb(14 26 43 / 0.04), 0 8px 24px rgb(14 26 43 / 0.06);
-  --shadow-float: 0 8px 30px rgb(14 26 43 / 0.12);
+  --shadow-card: 0 1px 2px rgb(31 42 51 / 0.04), 0 8px 24px rgb(31 42 51 / 0.06);
+  --shadow-float: 0 8px 30px rgb(31 42 51 / 0.12);
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-    --bg: #0b0f17;
-    --surface: #151b26;
-    --surface-2: #1e2532;
-    --line: #232b38;
-    --ink: #f2f4f7;
-    --muted: #9aa4b2;
-    --hero: #1b2433;
-    --hero-ink: #f2f4f7;
-    --hero-muted: #9aa4b2;
-  --selected: #f2f4f7;
-  --selected-ink: #0b0f17;
-    --accent: #22c493;
-    --accent-ink: #04291f;
-    --danger-ink: #2a0a0a;
-    --income: #3ddba8;
-    --expense: #fb8a5b;
-    --saving: #a79bff;
-    --precaution: #60a5fa;
-    --warn: #fbbf24;
-    --danger: #f87171;
-    --tone-orange: #fb8a5b;
-    --tone-amber: #fbbf24;
-    --tone-blue: #60a5fa;
-    --tone-pink: #f472b6;
-    --tone-violet: #a78bfa;
-    --tone-teal: #2dd4bf;
+  --bg: #11171c;
+  --surface: #1a2228;
+  --surface-2: #232c33;
+  --line: #2a343c;
+  --ink: #f4efe7;
+  --muted: #a3adb5;
+  --hero: #222c34;
+  --hero-ink: #f4efe7;
+  --hero-muted: #a3adb5;
+  --selected: #f4efe7;
+  --selected-ink: #11171c;
+  --accent: #2fc79b;
+  --accent-ink: #04291f;
+  --danger-ink: #2a0a0a;
+  --income: #45d8aa;
+  --expense: #f08f6c;
+  --saving: #ada3ff;
+  --precaution: #6aaafb;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --tone-orange: #f08f6c;
+  --tone-amber: #fbbf24;
+  --tone-blue: #60a5fa;
+  --tone-pink: #f472b6;
+  --tone-violet: #a78bfa;
+  --tone-teal: #2dd4bf;
   --tone-red: #fb7185;
   --tone-brown: #d6a26b;
   --tone-slate: #94a3b8;
-    --shadow-card: 0 0 0 1px var(--line);
-    --shadow-float: 0 0 0 1px var(--line), 0 8px 30px rgb(0 0 0 / 0.4);
-    color-scheme: dark;
+  --shadow-card: 0 0 0 1px var(--line);
+  --shadow-float: 0 0 0 1px var(--line), 0 8px 30px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
 }
 
 @theme inline {
   --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Outfit Variable', 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -111,6 +112,8 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 .tabular { font-variant-numeric: tabular-nums; }
+/* Typo de marque (Outfit) : titres d'écran et gros montants. */
+h1, h2 { font-family: var(--font-display); }
 
 /* « Haptique visuelle » : léger enfoncement au toucher */
 .press { transition: transform 120ms ease, opacity 120ms ease; }
