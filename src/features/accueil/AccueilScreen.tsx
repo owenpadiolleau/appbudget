@@ -3,7 +3,7 @@ import { Card } from '../../components/ui/Card';
 import { Ring } from '../../components/ui/Ring';
 import { TxRow } from '../../components/ui/TxRow';
 import { formatMonth } from '../../lib/dates';
-import { checkingBalance, currentMonth, monthSummary, netWorth, transactionsForMonth, type Transaction } from '../../lib/finance';
+import { addMonths, checkingBalance, currentMonth, monthSummary, netWorth, transactionsForMonth, type Transaction } from '../../lib/finance';
 import type { AppData } from '../../store/types';
 import { formatEURRound, formatPct, formatSigned } from '../../lib/format';
 import type { Tab } from '../../components/BottomNav';
@@ -25,7 +25,12 @@ export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx }: Props) {
   const w = netWorth(accounts, checking, 'me');
   const invested = w.precaution + w.invest;
   const precautionPart = invested > 0 ? w.precaution / invested : 0;
-  const recent = transactionsForMonth(transactions, month).slice(0, 4);
+  // Les 4 dernières opérations, même si elles datent des mois précédents (relevé importé).
+  const today = new Date().toISOString().slice(0, 10);
+  const recent = [0, -1, -2, -3]
+    .flatMap((d) => transactionsForMonth(transactions, addMonths(month, d)))
+    .filter((t) => t.date <= today)
+    .slice(0, 4);
   const costBasis = w.invest - w.marketGain;
 
   return (

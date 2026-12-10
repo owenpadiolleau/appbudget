@@ -45,6 +45,8 @@ export function App() {
   const [tab, setTab] = useState<Tab>('accueil');
   const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+  /** Mois à ouvrir dans Budget (après un import de relevé). */
+  const [budgetMonth, setBudgetMonth] = useState<string | undefined>();
 
   useEffect(() => {
     applyTheme();
@@ -60,6 +62,8 @@ export function App() {
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
+    // Le mois choisi par l'import ne sert qu'une fois.
+    if (tab !== 'budget') setBudgetMonth(undefined);
   }, [tab]);
 
   const close = useCallback(() => setPanel(null), []);
@@ -92,7 +96,7 @@ export function App() {
     <div className="mx-auto min-h-full max-w-md px-4 pb-32" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
       <main key={tab}>
         {tab === 'accueil' && <AccueilScreen data={data} onNavigate={setTab} onAdd={openAdd} onOpenTx={openTx} />}
-        {tab === 'budget' && <BudgetScreen data={data} onOpenTx={openTx} onAdd={openAdd} />}
+        {tab === 'budget' && <BudgetScreen data={data} onOpenTx={openTx} onAdd={openAdd} initialMonth={budgetMonth} />}
         {tab === 'patrimoine' && (
           <PatrimoineScreen
             data={data}
@@ -157,10 +161,14 @@ export function App() {
         <ImportSheet
           data={data}
           onClose={close}
-          onDone={(fn, message) => {
+          onDone={(fn, message, month) => {
             const before = data;
             apply(fn);
             setPanel(null);
+            if (month) {
+              setBudgetMonth(month);
+              setTab('budget');
+            }
             setToast({ text: message, onUndo: () => apply(() => before) });
           }}
         />

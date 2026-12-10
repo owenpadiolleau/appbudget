@@ -21,13 +21,15 @@ interface Props {
   data: AppData;
   onOpenTx: (tx: Transaction) => void;
   onAdd: () => void;
+  /** Mois affiché à l'ouverture (par défaut le mois en cours). */
+  initialMonth?: Month;
 }
 
 const tone = (t: string) => `var(--tone-${t})`;
 
-export function BudgetScreen({ data, onOpenTx, onAdd }: Props) {
+export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
   const now = currentMonth();
-  const [month, setMonth] = useState<Month>(now);
+  const [month, setMonth] = useState<Month>(initialMonth && initialMonth < now ? initialMonth : now);
   const [open, setOpen] = useState<string | null>(null);
 
   const s = monthSummary(data.transactions, month);
