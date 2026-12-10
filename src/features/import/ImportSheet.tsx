@@ -40,8 +40,8 @@ type Phase =
 interface Props {
   data: AppData;
   onClose: () => void;
-  /** Applique l'import ; `undo` restaure l'état d'avant. */
-  onDone: (fn: (d: AppData) => AppData, message: string) => void;
+  /** Applique l'import ; `month` = mois à afficher ensuite dans Budget. */
+  onDone: (fn: (d: AppData) => AppData, message: string, month?: string) => void;
 }
 
 const digits = (s: string | undefined) => (s ?? '').replace(/\D/g, '');
@@ -272,7 +272,7 @@ function Review({
 }: {
   data: AppData;
   statement: ParsedStatement;
-  onDone: (fn: (d: AppData) => AppData, message: string) => void;
+  onDone: (fn: (d: AppData) => AppData, message: string, month?: string) => void;
 }) {
   const [items, setItems] = useState<ImportItem[]>(() =>
     planImport(statement, data.transactions, {
@@ -407,7 +407,7 @@ function Review({
       if (number) next = { ...next, checkingNumber: number };
       if (recalibrate && closing !== undefined && closingDate) next = setCheckingBalanceAt(next, closing, closingDate);
       return next;
-    }, `${txs.length} opération${txs.length > 1 ? 's' : ''} importée${txs.length > 1 ? 's' : ''}`);
+    }, `${txs.length} opération${txs.length > 1 ? 's' : ''} importée${txs.length > 1 ? 's' : ''}`, txs.map((t) => t.date).sort().at(-1)?.slice(0, 7));
   };
 
   return (
