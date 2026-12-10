@@ -191,6 +191,37 @@ test('export CSV de la banque avec plusieurs comptes : importés un par un', asy
   await expect(page.getByRole('button', { name: /PEA/ })).toBeVisible();
 });
 
+test('PEA : versé, achats des relevés comptés, ligne crypto au cours en direct', async ({ page }) => {
+  // Cours simulé : l'app interroge CoinGecko depuis l'appareil.
+  await page.route('https://api.coingecko.com/api/v3/simple/price**', (route) =>
+    route.fulfill({ json: { bitcoin: { eur: 80000 } }, headers: { 'access-control-allow-origin': '*' } }),
+  );
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Tout saisir à la main/ }).click();
+  await page.getByRole('button', { name: "C'est parti" }).click();
+  await plus(page).click();
+  await sheet(page).locator('input[type=file]').setInputFiles(pdf('pea.pdf', peaPdf()));
+  await sheet(page).getByRole('button', { name: /Créer mon PEA/ }).click();
+
+  await tab(page, 'Patrimoine').click();
+  await page.getByRole('button', { name: /PEA/ }).first().click();
+  const dlg = sheet(page);
+  // 300 € versés, dont 110,92 € placés en Vinci (au prix d'achat) et 189,08 € de liquidités.
+  await expect(dlg.getByRole('button', { name: /Total versé/ })).toContainText('300 €');
+  await expect(dlg.getByText('300,00 €').first()).toBeVisible();
+
+  await dlg.getByRole('button', { name: /Ajouter une action, un ETF/ }).click();
+  await dlg.getByLabel('Nom').fill('Bitcoin');
+  await expect(dlg.getByRole('radio', { name: 'Crypto' })).toHaveAttribute('aria-checked', 'true');
+  await dlg.getByLabel('Quantité').fill('0,01');
+  await dlg.getByLabel('Prix d’achat').fill('50000');
+  await dlg.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(dlg.getByText(/^En direct/)).toBeVisible();
+  // 0,01 × 80 000 € = 800 €, mis à jour tout seul.
+  await expect(dlg.getByText('800,00 €').first()).toBeVisible();
+  await expect(dlg.getByText('1 100,00 €')).toBeVisible();
+});
+
 test('saisie rapide : dépense puis revenu, avec annulation', async ({ page }) => {
   await onboard(page, ['Jean']);
   await page.getByRole('button', { name: /Tout saisir à la main/ }).click();

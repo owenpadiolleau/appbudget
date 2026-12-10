@@ -18,8 +18,9 @@ import { CheckingSheet } from './features/patrimoine/CheckingSheet';
 import { PatrimoineScreen } from './features/patrimoine/PatrimoineScreen';
 import { QuickEntrySheet } from './features/saisie/QuickEntrySheet';
 import { AddMenuSheet } from './features/ajout/AddMenuSheet';
+import { fetchCryptoPrices } from './lib/prices';
 import { applyTheme, watchSystemTheme } from './lib/theme';
-import { checkingBalance, currentMonth, type Transaction, type TxType } from './lib/finance';
+import { checkingBalance, currentMonth, liveCoinIds, withLivePrices, type Transaction, type TxType } from './lib/finance';
 import { addAccount, findStored, removeAccount, replaceAccount, setCheckingBalance } from './store/actions';
 import { useApp } from './store/useApp';
 
@@ -89,6 +90,30 @@ export function App() {
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [relock]);
+
+  // Cours des cryptos en direct : à l'ouverture, puis toutes les 5 minutes tant que l'app est affichée.
+  const coinKey = data ? liveCoinIds(data.accounts).join(',') : '';
+  useEffect(() => {
+    if (!coinKey) return;
+    const ctrl = new AbortController();
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      fetchCryptoPrices(coinKey.split(','), ctrl.signal)
+        .then((prices) => {
+          const at = new Date().toISOString();
+          apply((d) => ({ ...d, accounts: withLivePrices(d.accounts, prices, at) }));
+        })
+        .catch(() => undefined); // Hors ligne : on garde le dernier cours connu.
+    };
+    refresh();
+    const id = setInterval(refresh, 5 * 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      ctrl.abort();
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [coinKey, apply]);
 
   // Sur ordi : un relevé glissé n'importe où dans l'app ouvre l'import.
   const ready = Boolean(data);

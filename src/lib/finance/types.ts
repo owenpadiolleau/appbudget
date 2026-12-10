@@ -41,9 +41,17 @@ export interface Holding {
   quantity: number;
   /** Prix d'achat unitaire (PRU). */
   costPrice: number;
-  /** Cours actuel unitaire, mis à jour à la main. */
+  /** Cours actuel unitaire (mis à jour à la main, ou en direct pour une crypto). */
   price: number;
+  /** Nature de la ligne ; devinée depuis le nom si absente. */
+  asset?: AssetKind;
+  /** Date (ISO, avec l'heure) du dernier cours connu. */
+  priceAt?: string;
+  /** Identifiant CoinGecko d'une crypto (« bitcoin ») : cours en direct. */
+  coinId?: string;
 }
+
+export type AssetKind = 'etf' | 'stock' | 'crypto';
 
 export interface Account {
   id: string;
@@ -57,6 +65,8 @@ export interface Account {
   goal?: number;
   /** Comptes à lignes : liquidités. */
   cash?: number;
+  /** Versé sur le compte avant le premier relevé importé (pour calculer la vraie plus-value). */
+  depositedBefore?: number;
   /** Présent => compte « Actions / ETF / Crypto ». */
   holdings?: Holding[];
   /** Mouvements lus dans les relevés de ce compte (versements, achats, intérêts…). */

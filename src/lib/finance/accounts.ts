@@ -1,3 +1,4 @@
+import { investedByLine } from './accountHistory';
 import { sum } from './money';
 import type { Account, Holding } from './types';
 
@@ -10,9 +11,18 @@ export const holdingGain = (h: Holding): number => sum([holdingValue(h), -holdin
 export const holdingGainPct = (h: Holding): number | null =>
   h.costPrice > 0 ? h.price / h.costPrice - 1 : null;
 
+/**
+ * Achats lus dans les relevés pour des titres pas (encore) suivis en ligne : comptés à leur prix d'achat,
+ * sinon le compte ne vaudrait que ses liquidités alors que l'argent est placé.
+ */
+export function untrackedInvested(a: Account): number {
+  const tracked = new Set((a.holdings ?? []).map((h) => h.name.trim().toLowerCase()));
+  return sum(investedByLine(a).filter((l) => !tracked.has(l.name.trim().toLowerCase()) && l.invested > 0).map((l) => l.invested));
+}
+
 export function accountValue(a: Account): number {
   if (!isPortfolio(a)) return a.value ?? 0;
-  return sum([a.cash ?? 0, ...(a.holdings ?? []).map(holdingValue)]);
+  return sum([a.cash ?? 0, ...(a.holdings ?? []).map(holdingValue), untrackedInvested(a)]);
 }
 
 export function accountGain(a: Account): number {
