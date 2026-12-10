@@ -30,7 +30,7 @@ export function CheckingSheet({ balance, onClose, onSave }: Props) {
           </p>
         </div>
         <Field label="Solde réel aujourd’hui" value={v} onChange={setV} inputMode="decimal" suffix="€" autoFocus onFocus={(e) => e.target.select()} />
-        <button type="submit" disabled={parsed === null} className="press min-h-12 rounded-2xl bg-accent text-[15px] font-bold text-white disabled:opacity-40">
+        <button type="submit" disabled={parsed === null} className="press min-h-12 rounded-2xl bg-accent text-[15px] font-bold text-accent-ink disabled:opacity-40">
           Recaler le solde
         </button>
       </form>

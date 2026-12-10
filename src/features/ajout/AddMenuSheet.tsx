@@ -42,7 +42,7 @@ export function AddMenuSheet({ onClose, onEntry, onFile }: Props) {
           over ? 'border-accent bg-accent/10' : 'border-line bg-surface-2'
         }`}
       >
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-accent text-white">
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink">
           <FileUp size={26} aria-hidden="true" />
         </span>
         <span className="flex min-w-0 flex-col gap-0.5">

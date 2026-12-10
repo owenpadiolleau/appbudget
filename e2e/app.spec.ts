@@ -168,7 +168,7 @@ test('sauvegarde chiffrée puis tout récupérer sur un nouveau téléphone', as
   await page.getByRole('button', { name: /Importer mes relevés/ }).click();
   await importCourant(page);
 
-  await tab(page, 'Compte').click();
+  await tab(page, 'Réglages').click();
   await page.getByRole('button', { name: 'Sauvegarder' }).click();
   await page.getByLabel('Mot de passe', { exact: true }).fill('secret123');
   await page.getByLabel('Confirme le mot de passe').fill('secret123');
@@ -199,7 +199,7 @@ test('sauvegarde chiffrée puis tout récupérer sur un nouveau téléphone', as
 test('repartir de zéro ramène à l’écran de bienvenue', async ({ page }) => {
   await onboard(page, ['Jean', 'Alice']);
   await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
-  await tab(page, 'Compte').click();
+  await tab(page, 'Réglages').click();
   await page.getByRole('button', { name: /Repartir de zéro/ }).click();
   await page.getByRole('button', { name: 'Tout effacer' }).click();
   await expect(page.getByRole('heading', { name: /Ton argent/ })).toBeVisible();
@@ -229,7 +229,7 @@ test('mise en page adaptée à l’écran', async ({ page }) => {
 test('verrouillage : code à l’ouverture, puis empreinte / Face ID', async ({ page, context }) => {
   await onboard(page, ['Jean']);
   await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
-  await tab(page, 'Compte').click();
+  await tab(page, 'Réglages').click();
   await page.getByRole('button', { name: 'Activer un code' }).click();
   await page.getByLabel('Code', { exact: true }).fill('2580');
   await page.getByLabel('Confirme le code').fill('2580');
@@ -251,7 +251,7 @@ test('verrouillage : code à l’ouverture, puis empreinte / Face ID', async ({ 
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: { protocol: 'ctap2', transport: 'internal', hasUserVerification: true, isUserVerified: true, hasResidentKey: true, automaticPresenceSimulation: true },
   });
-  await tab(again, 'Compte').click();
+  await tab(again, 'Réglages').click();
   await again.getByRole('checkbox', { name: /Déverrouiller avec/ }).click();
   await expect(again.getByRole('checkbox', { name: /Déverrouiller avec/ })).toBeChecked();
   // Retour dans l'app plus tard : Face ID / empreinte suffit.
@@ -260,4 +260,32 @@ test('verrouillage : code à l’ouverture, puis empreinte / Face ID', async ({ 
   // La biométrie est proposée dès l'écran de verrouillage : l'app s'ouvre sans taper le code.
   await expect(tab(again, 'Budget')).toBeVisible();
   await expect(again.getByText("Entre ton code pour ouvrir l'app")).toBeHidden();
+});
+
+test.describe('accessibilité', () => {
+  // Sans animations : on mesure les vraies couleurs, pas un fondu en cours.
+  test.use({ reducedMotion: 'reduce' });
+for (const theme of ['light', 'dark'] as const) {
+test(`aucun problème grave sur les écrans principaux (${theme === 'dark' ? 'sombre' : 'clair'})`, async ({ page }) => {
+  await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+  const { default: AxeBuilder } = await import('@axe-core/playwright');
+  const check = async (where: string) => {
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(serious.map((v) => `${where} : ${v.id} (${v.nodes.length}) ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  };
+  await page.goto('./');
+  await check('bienvenue');
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
+  for (const t of ['Accueil', 'Budget', 'Patrimoine', 'Réglages']) {
+    await tab(page, t).click();
+    await page.waitForTimeout(400);
+    await check(t);
+  }
+  await plus(page).click();
+  await page.waitForTimeout(400);
+  await check('menu +');
+});
+}
 });

@@ -76,7 +76,7 @@ export function TxDetailSheet({ tx, targetName, onClose, onEdit, onDelete }: Pro
             <button type="button" onClick={() => setConfirm(false)} className="press min-h-12 flex-1 rounded-2xl bg-surface-2 text-[14px] font-bold">
               Garder
             </button>
-            <button type="button" onClick={onDelete} className="press min-h-12 flex-1 rounded-2xl bg-danger text-[14px] font-bold text-white">
+            <button type="button" onClick={onDelete} className="press min-h-12 flex-1 rounded-2xl bg-danger text-[14px] font-bold text-danger-ink">
               Supprimer
             </button>
           </div>
@@ -93,7 +93,7 @@ export function TxDetailSheet({ tx, targetName, onClose, onEdit, onDelete }: Pro
           <button
             type="button"
             onClick={onEdit}
-            className="press flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-accent text-[14px] font-bold text-white"
+            className="press flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-accent text-[14px] font-bold text-accent-ink"
           >
             <Pencil size={18} aria-hidden="true" /> Modifier
           </button>

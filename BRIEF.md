@@ -18,7 +18,7 @@ Une PWA mobile-first pour suivre son budget mois par mois et son épargne (livre
 
 ## Décisions
 
-- Direction visuelle **B « Lumière »** : clair et aéré, anneau de budget, carte patrimoine sombre, barre d’onglets flottante, Plus Jakarta Sans, accent émeraude. Clair par défaut, réglage Clair / Sombre / Auto dans Compte.
+- Direction visuelle **B « Lumière »** : clair et aéré, anneau de budget, carte patrimoine sombre, barre d’onglets flottante, Plus Jakarta Sans, accent émeraude. Clair par défaut, réglage Clair / Sombre / Auto dans Réglages.
 - Saisie manuelle. Pas de connexion bancaire pour l'instant (piste : import CSV du relevé, puis éventuellement agrégateur DSP2 avec un petit serveur).
 - Hébergement : GitHub Pages (dépôt public, les données restent sur l'appareil).
 
@@ -121,9 +121,9 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 ## Profils (`src/store/profiles.ts`)
 
 - Plusieurs profils sur un même appareil, chacun avec ses propres données (clé IndexedDB `app-data:<id>` ; le 1er profil garde `app-data`).
-- Premier lancement, remise à zéro complète (Compte → « Repartir de zéro ») ou données sans profils créés : parcours bienvenue → profils (prénom + avatar) → qui commence → comment démarrer.
+- Premier lancement, remise à zéro complète (Réglages → « Repartir de zéro ») ou données sans profils créés : parcours bienvenue → profils (prénom + avatar) → qui commence → comment démarrer.
 - À chaque ouverture de l'app avec plusieurs profils : écran « Qui est là ? » (une fois par session d'onglet).
-- Pastille du profil en haut de l'accueil et dans Compte : changer, ajouter, renommer, supprimer. Pas de synchro entre appareils (choix d'Owen) : la sauvegarde JSON sert à passer d'un appareil à l'autre.
+- Pastille du profil en haut de l'accueil et dans Réglages : changer, ajouter, renommer, supprimer. Pas de synchro entre appareils (choix d'Owen) : la sauvegarde JSON sert à passer d'un appareil à l'autre.
 
 ## Import de relevés (`src/lib/import`)
 

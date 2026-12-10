@@ -11,7 +11,7 @@ export function ProfileGate() {
   const [manage, setManage] = useState(false);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-8 px-6 py-12">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-8 safe-top px-6 pb-12">
       <div className="rise flex flex-col items-center gap-1.5 text-center">
         <h1 className="text-[30px] leading-tight font-extrabold tracking-tight">Qui est là ?</h1>
         <p className="text-[14px] text-muted">Chacun retrouve son budget et ses comptes.</p>

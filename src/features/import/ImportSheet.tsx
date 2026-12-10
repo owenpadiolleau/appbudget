@@ -127,7 +127,7 @@ export function ImportSheet({ data, accountId, initialFile, onClose, onDone }: P
               }}
               className="press flex flex-col items-center gap-2 rounded-card border-2 border-dashed border-line bg-surface-2 px-5 py-8 text-center"
             >
-              <span className="flex size-14 items-center justify-center rounded-full bg-accent text-white">
+              <span className="flex size-14 items-center justify-center rounded-full bg-accent text-accent-ink">
                 <FileUp size={26} aria-hidden="true" />
               </span>
               <span className="text-[15px] font-extrabold">Choisir un relevé</span>
@@ -224,7 +224,7 @@ function WhichAccount({
         {statement.accountNumber ? ` n° ••••${digits(statement.accountNumber).slice(-4)}` : ''} · {statement.ops.length} opérations
       </p>
       {savings && (
-        <button type="button" onClick={create} className="press min-h-14 rounded-2xl bg-accent px-4 text-[15px] font-bold text-white">
+        <button type="button" onClick={create} className="press min-h-14 rounded-2xl bg-accent px-4 text-[15px] font-bold text-accent-ink">
           Créer mon compte « {name} »
         </button>
       )}
@@ -248,7 +248,7 @@ function WhichAccount({
       <button
         type="button"
         onClick={onChecking}
-        className={`press min-h-12 rounded-2xl px-4 text-[14px] font-bold ${savings ? 'text-muted' : 'bg-accent text-white'}`}
+        className={`press min-h-12 rounded-2xl px-4 text-[14px] font-bold ${savings ? 'text-muted' : 'bg-accent text-accent-ink'}`}
       >
         {savings ? 'Non, c’est mon compte courant' : 'Mon compte courant'}
       </button>
@@ -343,7 +343,7 @@ function SavingsStatement({
         </label>
       )}
 
-      <button type="button" onClick={confirm} className="press min-h-12 rounded-2xl bg-accent text-[15px] font-bold text-white">
+      <button type="button" onClick={confirm} className="press min-h-12 rounded-2xl bg-accent text-[15px] font-bold text-accent-ink">
         {isNew ? `Créer mon ${account.name}` : `Importer dans mon ${account.name}`}
         {plan.ops.length > 0 ? ` (${plan.ops.length})` : ''}
       </button>
@@ -465,14 +465,14 @@ function Review({
             {pay.name} · {formatEUR(pay.op.amount)}
           </p>
         </div>
-        <button type="button" onClick={() => choose(true)} className="press min-h-14 rounded-2xl bg-accent px-4 text-[15px] font-bold text-white">
+        <button type="button" onClick={() => choose(true)} className="press min-h-14 rounded-2xl bg-accent px-4 text-[15px] font-bold text-accent-ink">
           {capitalize(monthName(next))}, le mois suivant
         </button>
         <button type="button" onClick={() => choose(false)} className="press min-h-14 rounded-2xl bg-surface-2 px-4 text-[15px] font-bold">
           {capitalize(monthName(received))}, le mois où il arrive
         </button>
         <p className="text-center text-[12px] text-muted">
-          Ça s'appliquera au salaire et aux aides reçus à partir du {fromDay} du mois. Modifiable dans Compte.
+          Ça s'appliquera au salaire et aux aides reçus à partir du {fromDay} du mois. Modifiable dans Réglages.
         </p>
       </>
     );
@@ -722,7 +722,7 @@ function Review({
         type="button"
         disabled={included.length === 0}
         onClick={confirm}
-        className="press sticky bottom-0 min-h-12 shrink-0 rounded-2xl bg-accent text-[15px] font-bold text-white shadow-card disabled:opacity-50"
+        className="press sticky bottom-0 min-h-12 shrink-0 rounded-2xl bg-accent text-[15px] font-bold text-accent-ink shadow-card disabled:opacity-50"
       >
         Importer {included.length} opération{included.length > 1 ? 's' : ''}
       </button>

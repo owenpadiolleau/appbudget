@@ -36,7 +36,7 @@ export function RestoreFlow({ onContent, label = 'Choisir le fichier de sauvegar
         <button
           type="button"
           onClick={() => input.current?.click()}
-          className="press flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-[15px] font-bold text-white"
+          className="press flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-[15px] font-bold text-accent-ink"
         >
           <FolderOpen size={18} aria-hidden="true" /> {label}
         </button>
@@ -49,7 +49,7 @@ export function RestoreFlow({ onContent, label = 'Choisir le fichier de sauvegar
           }}
         >
           <Field label="Mot de passe de la sauvegarde" type="password" value={password} onChange={setPassword} autoFocus autoComplete="current-password" />
-          <button type="submit" disabled={!password || busy} className="press min-h-12 rounded-2xl bg-accent text-[15px] font-bold text-white disabled:opacity-40">
+          <button type="submit" disabled={!password || busy} className="press min-h-12 rounded-2xl bg-accent text-[15px] font-bold text-accent-ink disabled:opacity-40">
             {busy ? 'Déchiffrement…' : 'Ouvrir'}
           </button>
         </form>

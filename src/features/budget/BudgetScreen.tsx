@@ -64,8 +64,8 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
       <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
       <div className="flex flex-col gap-3.5 max-lg:contents">
       <Card className="rise flex flex-col gap-4 p-5">
-        <div className="flex items-end justify-between gap-3">
-          <div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
             <p className="text-[13px] font-semibold text-muted">Résultat du mois</p>
             <p
               className="tabular text-[34px] leading-tight font-extrabold tracking-tight"
@@ -75,8 +75,8 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
               {formatEURRound(Math.abs(s.result))}
             </p>
           </div>
-          <div className="rounded-2xl bg-surface-2 px-3 py-2 text-right">
-            <p className="text-[11px] font-semibold text-muted">Taux d’épargne</p>
+          <div className="shrink-0 rounded-2xl bg-surface-2 px-3 py-2 text-right">
+            <p className="text-[11px] font-semibold whitespace-nowrap text-muted">Taux d’épargne</p>
             <p className="tabular text-[17px] font-extrabold">{formatPct(s.savingsRate)}</p>
           </div>
         </div>
@@ -188,7 +188,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
           <div className="flex flex-col items-center gap-2 py-6 text-center">
             <p className="text-[14px] font-bold">Rien ce mois-ci</p>
             {month === now && (
-              <button type="button" onClick={onAdd} className="press min-h-10 rounded-full bg-accent px-4 text-[13px] font-bold text-white">
+              <button type="button" onClick={onAdd} className="press min-h-10 rounded-full bg-accent px-4 text-[13px] font-bold text-accent-ink">
                 Ajouter une opération
               </button>
             )}

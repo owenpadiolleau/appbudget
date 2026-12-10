@@ -34,7 +34,7 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
 
   return (
     <div className="flex flex-col gap-3.5">
-      <h1 className="rise px-1 pt-2 text-[24px] font-extrabold tracking-tight">Compte</h1>
+      <h1 className="rise px-1 pt-2 text-[24px] font-extrabold tracking-tight">Réglages</h1>
       {/* Sur ordi : les réglages en deux colonnes. */}
       <div className="flex flex-col gap-3.5 lg:block lg:columns-2 lg:gap-5 lg:[&>*]:mb-5 lg:[&>*]:w-full lg:[&>*]:break-inside-avoid">
 
@@ -53,7 +53,7 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
 
       <button type="button" onClick={onImport} className="press rise text-left">
         <Card className="flex items-center gap-3.5 p-5">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-white">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink">
             <FileUp size={20} aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
@@ -143,7 +143,7 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
             <button
               type="button"
               onClick={() => void reset()}
-              className="press min-h-11 flex-1 rounded-2xl bg-danger text-[13px] font-bold text-white"
+              className="press min-h-11 flex-1 rounded-2xl bg-danger text-[13px] font-bold text-danger-ink"
             >
               Oui, tout effacer
             </button>
@@ -166,7 +166,7 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
               <button type="button" onClick={() => setConfirmAll(false)} className="press min-h-11 flex-1 rounded-2xl bg-surface text-[13px] font-bold">
                 Annuler
               </button>
-              <button type="button" onClick={() => void resetAll()} className="press min-h-11 flex-1 rounded-2xl bg-danger text-[13px] font-bold text-white">
+              <button type="button" onClick={() => void resetAll()} className="press min-h-11 flex-1 rounded-2xl bg-danger text-[13px] font-bold text-danger-ink">
                 Tout effacer
               </button>
             </div>

@@ -145,7 +145,7 @@ export function App() {
 
   return (
     <div
-      className="mx-auto min-h-full max-w-md px-4 pb-32 lg:max-w-none lg:pr-10 lg:pb-12 lg:pl-[288px]"
+      className="mx-auto min-h-full max-w-md px-4 pb-32 md:max-w-xl lg:max-w-none lg:pr-10 lg:pb-12 lg:pl-[288px]"
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}
     >
       <SideNav tab={tab} onTab={setTab} onAdd={() => setPanel({ kind: 'menu' })} onProfiles={() => setPanel({ kind: 'profiles' })} />
