@@ -111,8 +111,13 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 6. Accueil « bilan du mois » (dernier mois avec des opérations, comparaisons, tendance 6 mois) ✅
 7. Import par compte : relevé de livret / PEA reconnu (intitulé, n°, nom), création du compte depuis le relevé ✅
 8. Livret A et PEA analysés : historique, versé / retiré / investi / intérêts du mois, investi par ligne ✅
-9. Profils d'utilisateurs (ex. Owen + sa copine), puis vue Couple
+9. Profils d'utilisateurs sur le même appareil (choix d'Owen) ✅ ; plus tard : vue Couple
 10. App installable et sauvegarde JSON ✅ ; plus tard : assistant IA pour classer les opérations
+
+## Profils (`src/store/profiles.ts`)
+
+- Plusieurs profils sur un même appareil, chacun avec ses propres données (clé IndexedDB `app-data:<id>` ; le 1er profil garde `app-data`).
+- Pastille du profil en haut de l'accueil et dans Compte : changer, ajouter, renommer, supprimer. Pas de synchro entre appareils (choix d'Owen) : la sauvegarde JSON sert à passer d'un appareil à l'autre.
 
 ## Import de relevés (`src/lib/import`)
 

@@ -1,21 +1,35 @@
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { keypadValue } from '../../lib/keypad';
+import { activeProfile } from '../../store/profiles';
 import { useApp } from '../../store/useApp';
+import { Avatar } from '../profils/Avatar';
+import { ProfileSheet } from '../profils/ProfileSheet';
 
 /** Premier lancement : partir de zéro ou découvrir avec des exemples. */
 export function Welcome() {
   const start = useApp((s) => s.start);
   const [step, setStep] = useState<'choice' | 'balance'>('choice');
   const [balance, setBalance] = useState('');
+  const profiles = useApp((st) => st.profiles);
+  const profile = activeProfile(profiles);
+  const [showProfiles, setShowProfiles] = useState(false);
+  const multi = profiles.profiles.length > 1;
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-between px-6 pt-20 pb-10">
       <div className="rise flex flex-col gap-4">
-        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-16" />
+        {multi ? (
+          <button type="button" onClick={() => setShowProfiles(true)} className="press flex items-center gap-3 self-start rounded-full bg-surface py-1.5 pr-4 pl-1.5 shadow-card">
+            <Avatar profile={profile} size={36} />
+            <span className="text-[14px] font-bold">Profil de {profile.name} · changer</span>
+          </button>
+        ) : (
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-16" />
+        )}
         <h1 className="text-[32px] leading-tight font-extrabold tracking-tight">Ton budget,<br />simplement.</h1>
         <p className="text-[15px] text-muted">
-          Note tes dépenses en deux gestes, suis ce qu'il te reste pour le mois et l'argent placé sur tes livrets et ton PEA.
+          Importe tes relevés ou note tes dépenses en deux gestes, vois où part ton argent chaque mois et suis tes livrets et ton PEA.
           Tout reste sur ton appareil.
         </p>
       </div>
@@ -66,6 +80,7 @@ export function Welcome() {
           </button>
         </form>
       )}
+      {showProfiles && <ProfileSheet onClose={() => setShowProfiles(false)} />}
     </div>
   );
 }
