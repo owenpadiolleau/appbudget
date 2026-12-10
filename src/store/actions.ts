@@ -1,4 +1,13 @@
-import { canReceiveSaving, creditAccount, type Transaction } from '../lib/finance';
+import {
+  canReceiveSaving,
+  creditAccount,
+  recalibrateStartBalance,
+  sellHolding,
+  type Account,
+  type Holding,
+  type Month,
+  type Transaction,
+} from '../lib/finance';
 import type { AppData } from './types';
 
 /** Crédite (sign = 1) ou débite (sign = −1) le compte visé par un virement d'épargne. */
@@ -42,3 +51,56 @@ export function updateTransaction(data: AppData, id: string, next: Transaction):
 /** Retrouve l'opération stockée derrière une instance (récurrente virtuelle « id@mois »). */
 export const findStored = (data: AppData, id: string): Transaction | undefined =>
   data.transactions.find((t) => t.id === id.split('@')[0]);
+
+/* ---------- Comptes ---------- */
+
+export function addAccount(data: AppData, account: Account): AppData {
+  return { ...data, accounts: [...data.accounts, account] };
+}
+
+export function updateAccount(data: AppData, id: string, patch: Partial<Omit<Account, 'id'>>): AppData {
+  return { ...data, accounts: data.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) };
+}
+
+/**
+ * Supprime un compte. Les virements d'épargne qui le visaient restent dans le budget
+ * (l'argent est bien sorti du compte courant), mais ne pointent plus vers rien.
+ */
+export function removeAccount(data: AppData, id: string): AppData {
+  return {
+    ...data,
+    accounts: data.accounts.filter((a) => a.id !== id),
+    transactions: data.transactions.map((t) => {
+      if (t.targetAccountId !== id) return t;
+      const { targetAccountId: _removed, ...rest } = t;
+      return rest;
+    }),
+  };
+}
+
+/** Ajoute ou remplace une ligne (action, ETF, crypto) dans un compte-titres. */
+export function upsertHolding(data: AppData, accountId: string, holding: Holding): AppData {
+  return {
+    ...data,
+    accounts: data.accounts.map((a) => {
+      if (a.id !== accountId) return a;
+      const list = a.holdings ?? [];
+      const exists = list.some((h) => h.id === holding.id);
+      return { ...a, holdings: exists ? list.map((h) => (h.id === holding.id ? holding : h)) : [...list, holding] };
+    }),
+  };
+}
+
+export function sellHoldingIn(data: AppData, accountId: string, holdingId: string): AppData {
+  return { ...data, accounts: data.accounts.map((a) => (a.id === accountId ? sellHolding(a, holdingId) : a)) };
+}
+
+/** Recale le compte courant sur le solde réel affiché par la banque. */
+export function setCheckingBalance(data: AppData, actual: number, upTo: Month): AppData {
+  return { ...data, checkingStartBalance: recalibrateStartBalance(actual, data.transactions, upTo) };
+}
+
+/** Remplace entièrement un compte (formulaire de modification : le type peut changer). */
+export function replaceAccount(data: AppData, account: Account): AppData {
+  return { ...data, accounts: data.accounts.map((a) => (a.id === account.id ? account : a)) };
+}

@@ -258,7 +258,7 @@ export function QuickEntrySheet({ onClose, onSaved, editing }: Props) {
               </div>
             ) : (
               <p className="rounded-2xl bg-surface-2 p-4 text-center text-[13px] text-muted">
-                Ajoute d'abord un livret ou un PEA. L'onglet Patrimoine arrive à l'étape 4.
+                Ajoute d'abord un livret ou un PEA dans l'onglet Patrimoine.
               </p>
             ))}
         </div>

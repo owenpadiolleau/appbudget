@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { accountValue, type Transaction } from '../lib/finance';
-import { addTransaction, findStored, removeTransaction, updateTransaction } from './actions';
+import { accountValue, checkingBalance, type Transaction } from '../lib/finance';
+import {
+  addAccount,
+  addTransaction,
+  findStored,
+  removeAccount,
+  removeTransaction,
+  sellHoldingIn,
+  setCheckingBalance,
+  updateAccount,
+  updateTransaction,
+  upsertHolding,
+} from './actions';
 import { emptyData, type AppData } from './types';
 
 const base: AppData = {
@@ -58,5 +69,35 @@ describe('modification d’opérations', () => {
     expect(findStored(data, 'r@2026-05')?.date).toBe('2026-01-03');
     const edited = updateTransaction(data, 'r@2026-05', { ...rent, amount: 850 });
     expect(edited.transactions).toEqual([{ ...rent, amount: 850 }]);
+  });
+});
+
+describe('comptes', () => {
+  it('ajoute, renomme et supprime un compte', () => {
+    let d = addAccount(base, { id: 'n', name: 'Livret', icon: 'leaf', kind: 'precaution', owner: 'me', value: 50 });
+    d = updateAccount(d, 'n', { name: 'LEP', goal: 1000 });
+    expect(d.accounts.find((a) => a.id === 'n')).toMatchObject({ name: 'LEP', goal: 1000, value: 50 });
+    d = removeAccount(d, 'n');
+    expect(d.accounts.some((a) => a.id === 'n')).toBe(false);
+  });
+  it('supprimer un compte garde les virements mais sans cible', () => {
+    const d = removeAccount(addTransaction(base, saving('la')), 'la');
+    expect(d.transactions).toHaveLength(1);
+    expect(d.transactions[0]?.targetAccountId).toBeUndefined();
+    // et supprimer ensuite ce virement ne plante pas
+    expect(removeTransaction(d, 's1').transactions).toHaveLength(0);
+  });
+  it('ajoute puis met à jour le cours d’une ligne, puis la vend', () => {
+    const h = { id: 'h', name: 'ETF', quantity: 10, costPrice: 50, price: 50 };
+    let d = upsertHolding(base, 'pea', h);
+    d = upsertHolding(d, 'pea', { ...h, price: 60 });
+    expect(d.accounts[1]?.holdings).toEqual([{ ...h, price: 60 }]);
+    d = sellHoldingIn(d, 'pea', 'h');
+    expect(d.accounts[1]?.holdings).toEqual([]);
+    expect(d.accounts[1]?.cash).toBe(610);
+  });
+  it('recale le compte courant', () => {
+    const d = setCheckingBalance(addTransaction(base, saving('la', 100)), 2000, '2026-12');
+    expect(checkingBalance(d.checkingStartBalance, d.transactions, '2026-12')).toBe(2000);
   });
 });

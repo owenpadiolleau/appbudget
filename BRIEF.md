@@ -106,7 +106,7 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 1. Squelette, calculs testés, design system, mise en ligne automatique ✅
 2. Saisie rapide et sauvegarde locale ✅
 3. Accueil branché sur les vraies données et écran Budget ✅
-4. Patrimoine, comptes et détail des lignes
+4. Patrimoine, comptes et détail des lignes ✅
 5. Vue annuelle et graphiques (anneau des dépenses, évolution mensuelle)
 6. App installable, export / import JSON, onboarding (démo ou vide)
 7. Options : mode Couple, budgets par catégorie, objectifs, import CSV du relevé bancaire
