@@ -49,6 +49,8 @@ export interface Holding {
   priceAt?: string;
   /** Identifiant CoinGecko d'une crypto (« bitcoin ») : cours en direct. */
   coinId?: string;
+  /** Symbole boursier d'une action ou d'un ETF (« DG.PA ») : cours différé automatique. */
+  ticker?: string;
 }
 
 export type AssetKind = 'etf' | 'stock' | 'crypto';

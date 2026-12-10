@@ -11,6 +11,7 @@ import { Avatar } from '../profils/Avatar';
 import { BackupPanel } from './BackupPanel';
 import { IncomeShiftCard } from './IncomeShiftCard';
 import { LockCard } from './LockCard';
+import { QuotesCard } from './QuotesCard';
 
 const THEMES = [
   { id: 'light', label: 'Clair' },
@@ -107,6 +108,7 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
       )}
 
       <LockCard />
+      <QuotesCard />
       {data && data.mode !== 'demo' && <IncomeShiftCard data={data} />}
 
       <Card className="rise flex flex-col gap-3 p-5">
