@@ -7,6 +7,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 // L'app est publiée sur GitHub Pages sous /appbudget/
 export default defineConfig({
   base: '/appbudget/',
+  // Date de mise en ligne, affichée en bas de l'onglet Compte (« Dernière mise à jour le … »).
+  define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
     tailwindcss(),
@@ -39,5 +41,6 @@ export default defineConfig({
   ],
   test: {
     environment: 'node',
+    include: ['src/**/*.test.ts'],
   },
 });

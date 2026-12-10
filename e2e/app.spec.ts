@@ -1,0 +1,216 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { courantPdf, livretPdf, peaPdf, photoPng } from './fixtures';
+
+const pdf = (name: string, buffer: Buffer) => ({ name, mimeType: 'application/pdf', buffer });
+const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024;
+
+/** Le « + » : barre du bas sur téléphone, barre latérale sur ordi. */
+const plus = (page: Page) =>
+  isDesktop(page) ? page.locator('aside').getByRole('button', { name: 'Ajouter' }) : page.locator('nav').getByRole('button', { name: 'Ajouter' });
+const tab = (page: Page, name: string) =>
+  isDesktop(page) ? page.locator('aside nav').getByRole('button', { name }) : page.locator('nav').getByRole('button', { name });
+const sheet = (page: Page) => page.getByRole('dialog');
+
+test.beforeEach(async ({ page }) => {
+  // Date figée pour des mois stables ; pas de partage natif : la sauvegarde se télécharge.
+  await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', { value: undefined });
+  });
+});
+
+async function onboard(page: Page, names: string[]) {
+  await page.goto('./');
+  await page.getByRole('button', { name: /C'est parti/ }).click();
+  await page.getByLabel('Ton prénom').fill(names[0]!);
+  for (const [i, name] of names.slice(1).entries()) {
+    await page.getByRole('button', { name: /Ajouter quelqu'un/ }).click();
+    await page.getByLabel(`Prénom de la personne ${i + 2}`).fill(name);
+  }
+  await page.getByRole('button', { name: /Continuer/ }).click();
+  if (names.length > 1) await page.getByRole('button', { name: names[0] }).click();
+  await expect(page.getByText(`Salut ${names[0]} !`)).toBeVisible();
+}
+
+async function importCourant(page: Page) {
+  await page.locator('input[type=file]').first().setInputFiles(pdf('releve.pdf', courantPdf()));
+  const dlg = sheet(page);
+  await expect(dlg.getByText('Question 1 sur 4')).toBeVisible();
+  await dlg.getByRole('button', { name: 'Salaire', exact: true }).click();
+  await expect(dlg.getByText('Question 2 sur 4')).toBeVisible();
+  // Après chaque réponse, la carte suivante s'affiche en haut.
+  await dlg.getByRole('button', { name: 'Autre compte' }).click();
+  await expect(dlg.getByText('Question 3 sur 4')).toBeVisible();
+  await dlg.getByRole('button', { name: 'Supermarché' }).click();
+  await expect(dlg.getByText('Question 4 sur 4')).toBeVisible();
+  await dlg.getByRole('button', { name: 'Remboursement' }).first().click();
+  await expect(dlg.getByText('Cet argent sert à payer quel mois ?')).toBeVisible();
+  await dlg.getByRole('button', { name: /Novembre, le mois suivant/ }).click();
+  await expect(dlg.getByText('Relevé reconnu : Compte courant')).toBeVisible();
+  await dlg.getByRole('button', { name: /^Importer \d+ opérations?/ }).click();
+  await expect(dlg).toBeHidden();
+}
+
+test('premier lancement : profils avec photo et emoji au choix, puis « Qui est là ? » à la réouverture', async ({ page, context }) => {
+  await page.goto('./');
+  await expect(page.getByRole('heading', { name: /Ton argent/ })).toBeVisible();
+  await page.getByRole('button', { name: /C'est parti/ }).click();
+  await expect(page.getByLabel('Étape 1 sur 3')).toBeVisible();
+  await page.getByLabel('Ton prénom').fill('Jean');
+  await page.locator('input[type=file][accept="image/*"]').first().setInputFiles({ name: 'moi.png', mimeType: 'image/png', buffer: photoPng() });
+  await expect(page.getByRole('button', { name: 'Retirer la photo' })).toBeVisible();
+  await page.getByRole('button', { name: /Ajouter quelqu'un/ }).click();
+  await page.getByLabel('Prénom de la personne 2').fill('Alice');
+  await page.getByRole('button', { name: 'Autre emoji' }).nth(1).click();
+  await page.getByLabel('Tape un emoji').fill('🧑‍🚀');
+  await expect(page.getByRole('radio', { name: 'Avatar 🧑‍🚀' })).toBeVisible();
+  await page.getByRole('button', { name: /Continuer/ }).click();
+  await expect(page.getByRole('heading', { name: 'Qui commence ?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Alice' }).click();
+  await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
+  await expect(tab(page, 'Budget')).toBeVisible();
+
+  // Rouvrir le lien (nouvel onglet) : on choisit son profil.
+  const again = await context.newPage();
+  await again.goto('./');
+  await expect(again.getByRole('heading', { name: 'Qui est là ?' })).toBeVisible();
+  await again.getByRole('button', { name: 'Jean' }).click();
+  await expect(again.getByText('Salut Jean !')).toBeVisible();
+});
+
+test('import du relevé courant : questions, mois du salaire, bilan et budget', async ({ page }) => {
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Importer mes relevés/ }).click();
+  await importCourant(page);
+
+  // Le salaire du 27 octobre compte pour novembre.
+  await tab(page, 'Accueil').click();
+  await expect(page.getByText('Novembre 2026')).toBeVisible();
+  await expect(page.getByText('Entrées')).toBeVisible();
+  await expect(page.locator('section').filter({ hasText: 'Entrées' })).toContainText('1 500 €');
+
+  await tab(page, 'Budget').click();
+  await expect(page.getByText('Novembre 2026')).toBeVisible();
+  await expect(page.getByText('Zorblux Gadgets', { exact: true })).toBeVisible();
+
+  // Rien n'est perdu en fermant puis rouvrant l'app.
+  await page.reload();
+  await tab(page, 'Budget').click();
+  await expect(page.getByText('Zorblux Gadgets', { exact: true })).toBeVisible();
+
+  // Un second import du même relevé n'ajoute rien en double.
+  await plus(page).click();
+  await sheet(page).locator('input[type=file]').setInputFiles(pdf('releve.pdf', courantPdf()));
+  await expect(sheet(page).getByText('Ce relevé est déjà importé')).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: 'Importer 0 opération' })).toBeDisabled();
+});
+
+test('le + reconnaît le Livret A et le PEA et crée les comptes', async ({ page }) => {
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Tout saisir à la main/ }).click();
+  await page.getByRole('button', { name: "C'est parti" }).click();
+
+  await plus(page).click();
+  await sheet(page).locator('input[type=file]').setInputFiles(pdf('livret.pdf', livretPdf()));
+  await expect(sheet(page).getByText('Relevé reconnu : Livret')).toBeVisible();
+  await sheet(page).getByRole('button', { name: /Créer mon Livret A/ }).click();
+
+  await plus(page).click();
+  await sheet(page).locator('input[type=file]').setInputFiles(pdf('pea.pdf', peaPdf()));
+  await expect(sheet(page).getByText('Relevé reconnu : PEA')).toBeVisible();
+  await expect(sheet(page).getByText('Vinci')).toBeVisible();
+  await sheet(page).getByRole('button', { name: /Créer mon PEA/ }).click();
+
+  await tab(page, 'Patrimoine').click();
+  await expect(page.getByRole('button', { name: /Livret A/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /PEA/ })).toBeVisible();
+  await expect(page.getByText('1 200 €').first()).toBeVisible();
+});
+
+test('saisie rapide : dépense puis revenu, avec annulation', async ({ page }) => {
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Tout saisir à la main/ }).click();
+  await page.getByRole('button', { name: "C'est parti" }).click();
+
+  await plus(page).click();
+  await sheet(page).getByRole('button', { name: /Dépense/ }).click();
+  for (const k of ['1', '2', 'Virgule', '5']) await sheet(page).getByRole('button', { name: k, exact: true }).click();
+  await sheet(page).getByRole('button', { name: 'Restaurants' }).click();
+  await expect(page.getByRole('status')).toContainText('Dépense ajoutée');
+
+  await plus(page).click();
+  await sheet(page).getByRole('button', { name: /Revenu/ }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Revenu', pressed: true })).toBeVisible();
+  for (const k of ['5', '0']) await sheet(page).getByRole('button', { name: k, exact: true }).click();
+  await sheet(page).getByRole('button', { name: 'Salaire' }).click();
+  await page.getByRole('status').getByRole('button', { name: 'Annuler' }).click();
+
+  await tab(page, 'Budget').click();
+  await expect(page.getByText('Décembre 2026')).toBeVisible();
+  await expect(page.getByText('12,50 €').first()).toBeVisible();
+  await expect(page.getByText('50,00 €')).toHaveCount(0);
+});
+
+test('sauvegarde chiffrée puis tout récupérer sur un nouveau téléphone', async ({ page, browser }, testInfo) => {
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Importer mes relevés/ }).click();
+  await importCourant(page);
+
+  await tab(page, 'Compte').click();
+  await page.getByRole('button', { name: 'Sauvegarder' }).click();
+  await page.getByLabel('Mot de passe', { exact: true }).fill('secret123');
+  await page.getByLabel('Confirme le mot de passe').fill('secret123');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Créer \(chiffrée\)/ }).click()]);
+  expect(download.suggestedFilename()).toBe('budget-jean-sauvegarde-2026-12-10.json');
+  const file = testInfo.outputPath('sauvegarde.json');
+  await download.saveAs(file);
+  await expect(page.getByText(/Dernière sauvegarde/)).toBeVisible();
+
+  // Nouveau téléphone : stockage vide.
+  const phone = await browser.newContext({ ...testInfo.project.use, baseURL: 'http://localhost:4173/appbudget/', serviceWorkers: 'block' });
+  const fresh = await phone.newPage();
+  await fresh.goto('./');
+  await fresh.getByRole('button', { name: "J'ai déjà une sauvegarde" }).click();
+  await fresh.getByLabel('Fichier de sauvegarde').setInputFiles({ name: 'sauvegarde.json', mimeType: 'application/json', buffer: readFileSync(file) });
+  await fresh.getByLabel('Mot de passe de la sauvegarde').fill('mauvais');
+  await fresh.getByRole('button', { name: 'Ouvrir' }).click();
+  await expect(fresh.getByText('Mot de passe incorrect.')).toBeVisible();
+  await fresh.getByLabel('Mot de passe de la sauvegarde').fill('secret123');
+  await fresh.getByRole('button', { name: 'Ouvrir' }).click();
+  await expect(fresh.getByRole('heading', { name: 'Re-bonjour Jean !' })).toBeVisible();
+  await fresh.getByRole('button', { name: /Tout récupérer/ }).click();
+  await (isDesktop(fresh) ? fresh.locator('aside nav') : fresh.locator('nav')).getByRole('button', { name: 'Budget' }).click();
+  await expect(fresh.getByText('Zorblux Gadgets', { exact: true })).toBeVisible();
+  await phone.close();
+});
+
+test('repartir de zéro ramène à l’écran de bienvenue', async ({ page }) => {
+  await onboard(page, ['Jean', 'Alice']);
+  await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
+  await tab(page, 'Compte').click();
+  await page.getByRole('button', { name: /Repartir de zéro/ }).click();
+  await page.getByRole('button', { name: 'Tout effacer' }).click();
+  await expect(page.getByRole('heading', { name: /Ton argent/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /Ton argent/ })).toBeVisible();
+});
+
+test('mise en page adaptée à l’écran', async ({ page }) => {
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
+  await plus(page).click();
+  await page.waitForTimeout(500); // fin de l'animation d'ouverture
+  const box = await sheet(page).locator('> div').last().boundingBox();
+  const vp = page.viewportSize()!;
+  if (isDesktop(page)) {
+    await expect(page.locator('aside')).toBeVisible();
+    await expect(page.locator('nav.fixed')).toBeHidden();
+    // Fenêtre centrée, pas collée en bas.
+    expect(box!.y + box!.height).toBeLessThan(vp.height - 40);
+    expect(Math.abs(box!.x + box!.width / 2 - vp.width / 2)).toBeLessThan(4);
+  } else {
+    await expect(page.locator('aside')).toBeHidden();
+    expect(Math.round(box!.y + box!.height)).toBe(vp.height);
+  }
+});

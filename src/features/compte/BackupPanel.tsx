@@ -5,12 +5,14 @@ import { formatDay } from '../../lib/dates';
 import { backupFileName, encryptBackup, isEncryptedBackup, readBackup, serializeBackup } from '../../store/backup';
 import type { AppData } from '../../store/types';
 import { useApp } from '../../store/useApp';
+import { activeProfile } from '../../store/profiles';
 
 type Mode = { kind: 'idle' } | { kind: 'save' } | { kind: 'password'; text: string } | { kind: 'confirm'; data: AppData };
 
 /** Sauvegarder (chiffré par mot de passe, partagé vers iCloud / Drive / Fichiers) ou restaurer ses données. */
 export function BackupPanel({ data }: { data: AppData }) {
   const apply = useApp((s) => s.apply);
+  const profiles = useApp((s) => s.profiles);
   const input = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   const [password, setPassword] = useState('');
@@ -22,8 +24,10 @@ export function BackupPanel({ data }: { data: AppData }) {
     setBusy(true);
     setMessage('');
     try {
-      const text = password ? await encryptBackup(data, password) : serializeBackup(data);
-      const file = new File([text], backupFileName(), { type: 'application/json' });
+      const me = activeProfile(profiles);
+      const profile = { name: me.name, ...(me.emoji ? { emoji: me.emoji } : {}), ...(me.photo ? { photo: me.photo } : {}) };
+      const text = password ? await encryptBackup(data, password, new Date(), profile) : serializeBackup(data, new Date(), profile);
+      const file = new File([text], backupFileName(new Date(), me.name), { type: 'application/json' });
       let shared = false;
       if (navigator.canShare?.({ files: [file] })) {
         try {

@@ -1,8 +1,11 @@
 import type { Profile } from '../../store/profiles';
 
-/** Pastille ronde : l'avatar (emoji) du profil, ou son initiale. */
-export function Avatar({ profile, size = 40 }: { profile: Profile; size?: number }) {
+/** Pastille ronde : la photo du profil, sinon son emoji, sinon son initiale. */
+export function Avatar({ profile, size = 40 }: { profile: Pick<Profile, 'name' | 'tone' | 'emoji' | 'photo'>; size?: number }) {
   const color = `var(--tone-${profile.tone})`;
+  if (profile.photo) {
+    return <img src={profile.photo} alt="" aria-hidden="true" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />;
+  }
   return (
     <span
       aria-hidden="true"
@@ -15,7 +18,7 @@ export function Avatar({ profile, size = 40 }: { profile: Profile; size?: number
         color,
       }}
     >
-      {profile.emoji ?? profile.name.charAt(0).toUpperCase()}
+      {profile.emoji ?? (profile.name.charAt(0).toUpperCase() || '?')}
     </span>
   );
 }

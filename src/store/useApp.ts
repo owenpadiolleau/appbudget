@@ -11,7 +11,10 @@ import {
   updateProfile as updateProfileIn,
   switchProfile as switchProfileIn,
   type ProfileIndex,
+  type ProfileLook,
+  PROFILE_EMOJIS,
 } from './profiles';
+import type { BackupContent } from './backup';
 import { indexedDbRepository } from './repository';
 import { emptyData, type AppData } from './types';
 
@@ -44,14 +47,16 @@ interface AppState {
   /** Efface les données du profil actif. */
   reset: () => Promise<void>;
   switchProfile: (id: string) => Promise<void>;
-  addProfile: (name: string, emoji?: string) => Promise<void>;
+  addProfile: (name: string, look?: ProfileLook) => Promise<void>;
   renameProfile: (id: string, name: string) => void;
   /** Change le prénom et/ou l'avatar d'un profil. */
-  editProfile: (id: string, patch: { name?: string; emoji?: string }) => void;
+  editProfile: (id: string, patch: { name?: string } & ProfileLook) => void;
   /** Parcours de départ : crée tous les profils d'un coup, puis ouvre `activeIndex`. */
-  setupProfiles: (people: { name: string; emoji?: string }[], activeIndex: number) => Promise<void>;
+  setupProfiles: (people: ({ name: string } & ProfileLook)[], activeIndex: number) => Promise<void>;
   /** Supprime un profil et toutes ses données. */
   deleteProfile: (id: string) => Promise<void>;
+  /** Restaure une sauvegarde : au premier lancement (remplace le profil de départ) ou comme nouveau profil. */
+  restoreBackup: (content: BackupContent, asNewProfile: boolean) => Promise<void>;
   /** Efface tous les profils et leurs données : retour à l'écran de bienvenue. */
   resetAll: () => Promise<void>;
 }
@@ -125,9 +130,9 @@ export const useApp = create<AppState>((setState, getState) => {
       setState({ data: undefined });
       await loadActive();
     },
-    addProfile: async (name, emoji) => {
+    addProfile: async (name, look) => {
       markPicked();
-      saveIndex(addProfileTo(getState().profiles, name, crypto.randomUUID(), emoji));
+      saveIndex(addProfileTo(getState().profiles, name, crypto.randomUUID(), look));
       setState({ data: undefined });
       await loadActive();
     },
@@ -139,6 +144,17 @@ export const useApp = create<AppState>((setState, getState) => {
       saveIndex(switchProfileIn(index, index.profiles[activeIndex]?.id ?? index.activeId));
       setState({ data: undefined });
       await loadActive();
+    },
+    restoreBackup: async ({ data, profile }, asNewProfile) => {
+      markPicked();
+      const look = { emoji: profile?.emoji ?? PROFILE_EMOJIS[0], ...(profile?.photo ? { photo: profile.photo } : {}) };
+      const name = profile?.name ?? 'Moi';
+      const index = asNewProfile
+        ? addProfileTo(getState().profiles, name, crypto.randomUUID(), look)
+        : setupProfilesIn([{ name, ...look }], () => crypto.randomUUID());
+      saveIndex(index);
+      setState({ data });
+      persist(data);
     },
     resetAll: async () => {
       await Promise.all(getState().profiles.profiles.map((p) => repo.clear(p.id)));

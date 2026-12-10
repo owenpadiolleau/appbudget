@@ -34,6 +34,8 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
   return (
     <div className="flex flex-col gap-3.5">
       <h1 className="rise px-1 pt-2 text-[24px] font-extrabold tracking-tight">Compte</h1>
+      {/* Sur ordi : les réglages en deux colonnes. */}
+      <div className="flex flex-col gap-3.5 lg:block lg:columns-2 lg:gap-5 lg:[&>*]:mb-5 lg:[&>*]:w-full lg:[&>*]:break-inside-avoid">
 
       <button type="button" onClick={onProfiles} className="press rise text-left">
         <Card className="flex items-center gap-3.5 p-5">
@@ -173,6 +175,11 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
           </button>
         )}
       </Card>
+      </div>
+      <p className="px-1 pb-2 text-center text-[12px] text-muted">
+        Dernière mise à jour de l'app le{' '}
+        {new Date(__BUILD_TIME__).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ')}
+      </p>
     </div>
   );
 }

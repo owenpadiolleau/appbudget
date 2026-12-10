@@ -2,7 +2,7 @@ import { Home, PieChart, Plus, TrendingUp, UserRound, type LucideIcon } from 'lu
 
 export type Tab = 'accueil' | 'budget' | 'patrimoine' | 'compte';
 
-const ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
+export const ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'accueil', label: 'Accueil', icon: Home },
   { id: 'budget', label: 'Budget', icon: PieChart },
   { id: 'patrimoine', label: 'Patrimoine', icon: TrendingUp },
@@ -37,7 +37,7 @@ export function BottomNav({ tab, onTab, onAdd }: Props) {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md px-3"
+      className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md px-3 lg:hidden"
       style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}
     >
       <div className="flex h-[68px] items-center justify-around rounded-3xl bg-surface shadow-float">

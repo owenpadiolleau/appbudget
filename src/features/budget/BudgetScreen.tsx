@@ -61,6 +61,8 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
         <MonthSwitcher month={month} max={now} onChange={setMonth} />
       </div>
 
+      <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
+      <div className="flex flex-col gap-3.5 max-lg:contents">
       <Card className="rise flex flex-col gap-4 p-5">
         <div className="flex items-end justify-between gap-3">
           <div>
@@ -178,6 +180,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
           </>
         )}
       </Card>
+      </div>
 
       <Card className="rise px-4 pt-4 pb-2">
         <h2 className="pb-1 text-[17px] font-extrabold">Opérations</h2>
@@ -203,6 +206,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
           ))
         )}
       </Card>
+      </div>
     </div>
   );
 }
