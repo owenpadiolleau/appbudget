@@ -14,6 +14,9 @@
   --hero: #0e1a2b;
   --hero-ink: #ffffff;
   --hero-muted: #aeb8c6;
+  /* Logo : piste de l'anneau et arc émeraude (splash de lancement, toujours sur fond sombre). */
+  --logo-track: #2a3a52;
+  --logo-arc: #10a37f;
   --selected: #0e1a2b;
   --selected-ink: #ffffff;
   --accent: #0b7f62;
@@ -142,8 +145,8 @@ body {
 
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 .sheet-up { animation: sheet-up 340ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
-/* Sur ordi, la feuille devient une fenêtre centrée (translate -50 %) qui apparaît en douceur. */
-@keyframes pop-in { from { opacity: 0; transform: translateY(-50%) scale(0.96); } to { opacity: 1; transform: translateY(-50%); } }
+/* Sur ordi, la feuille devient une fenêtre centrée (lg:-translate-y-1/2, même sans animation) qui apparaît en douceur. */
+@keyframes pop-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 @media (min-width: 1024px) {
   .sheet-up { animation: pop-in 220ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
 }
@@ -151,6 +154,24 @@ body {
 .fade-in { animation: fade-in 240ms ease both; }
 @keyframes shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
 .shake { animation: shake 360ms ease; }
+
+/* Lancement : animation du logo, puis l'écran suivant s'ouvre en cercle (spec design/animation-lancement.md). */
+@keyframes splash-in { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: none; } }
+@keyframes splash-sweep { 0% { stroke-dashoffset: 100.5; } 75% { stroke-dashoffset: 66; } 100% { stroke-dashoffset: 70.3; } }
+@keyframes splash-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--logo-arc) 75%, transparent)); }
+}
+@keyframes splash-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes splash-out { to { opacity: 0; transform: scale(1.06); } }
+@keyframes splash-reveal { from { clip-path: circle(0% at 50% 30%); } to { clip-path: circle(150% at 50% 30%); } }
+.splash { animation: splash-out 450ms cubic-bezier(0.4, 0, 1, 1) 1650ms both; }
+.splash-ring { animation: splash-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both, splash-glow 700ms ease 1050ms both; }
+.splash-arc { stroke-dasharray: 100.5; animation: splash-sweep 800ms cubic-bezier(0.65, 0, 0.35, 1) 250ms both; }
+.splash-w1 { animation: splash-up 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 850ms both; }
+.splash-w2 { animation: splash-up 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 960ms both; }
+.launch-reveal { animation: splash-reveal 650ms cubic-bezier(0.7, 0, 0.2, 1) 1650ms both; }
+.cascade { animation: splash-up 440ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

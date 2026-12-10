@@ -12,6 +12,8 @@ export default defineConfig({
     trace: 'off',
     locale: 'fr-FR',
     timezoneId: 'Europe/Paris',
+    // Sans animation de lancement (testée à part dans son propre test).
+    reducedMotion: 'reduce',
   },
   projects: [
     { name: 'telephone', use: { ...devices['Pixel 7'] } },

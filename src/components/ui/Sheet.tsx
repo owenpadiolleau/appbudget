@@ -27,7 +27,7 @@ export function Sheet({ label, onClose, children }: Props) {
       <button type="button" aria-label="Fermer" onClick={onClose} className="fade-in absolute inset-0 bg-[#0E1A2B]/40" />
       {/* Téléphone : tiroir qui monte du bas. Ordi : fenêtre centrée. */}
       <div
-        className="sheet-up absolute inset-x-0 bottom-0 mx-auto flex max-h-[94dvh] max-w-md flex-col gap-2.5 rounded-t-[32px] bg-surface px-5 pt-2.5 lg:top-1/2 lg:bottom-auto lg:max-h-[86dvh] lg:w-[480px] lg:max-w-[calc(100vw-48px)] lg:rounded-[28px] lg:px-6 lg:pt-5 lg:shadow-float"
+        className="sheet-up absolute inset-x-0 bottom-0 mx-auto flex max-h-[94dvh] max-w-md flex-col gap-2.5 rounded-t-[32px] bg-surface px-5 pt-2.5 lg:top-1/2 lg:bottom-auto lg:-translate-y-1/2 lg:max-h-[86dvh] lg:w-[480px] lg:max-w-[calc(100vw-48px)] lg:rounded-[28px] lg:px-6 lg:pt-5 lg:shadow-float"
         style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
       >
         <div className="h-[5px] w-10 shrink-0 self-center rounded-full bg-line lg:hidden" />
