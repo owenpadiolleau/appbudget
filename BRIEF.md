@@ -130,6 +130,7 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 - Bouton + : menu « Déposer un relevé » (type reconnu seul : compte courant, livret, PEA ; compte d'épargne créé s'il n'existe pas) ou saisie Dépense / Revenu / Épargne. Sur ordi, un relevé glissé n'importe où ouvre l'import.
 - Tout est lu sur l'appareil (pdf.js chargé à la demande). Aucun relevé réel dans le dépôt : tests sur faux relevés.
 - PDF : lecteur générique par position (date, libellé, montant dans la colonne Débit ou Crédit), année déduite de la date d'arrêté, lignes de détail rattachées, contrôle par « Total des opérations » et anciens / nouveaux soldes.
+- Questions : « Question précédente » pour revenir en arrière (jusqu’à la question du salaire depuis la vérification), « Voir le libellé de la banque » pour savoir d’où vient un virement.
 - Classement : règles apprises (clé du libellé + sens) > numéro d'un compte d'épargne > virement au nom du titulaire (question « quel compte ? ») > dictionnaire de commerçants > question.
 - Doublons : `importId` = date|centimes|clé|rang ; saisie manuelle de même montant à ±3 jours = « déjà saisie ? », décochée.
 - Relevé d'un livret / PEA (reconnu par n°, intitulé « Livret A » / « PEA », ou nom du compte) : mouvements rangés dans `Account.history` (versement, retrait, intérêts, achat, vente, frais, dividende), jamais dans le budget ; solde ou liquidités recalés. Le relevé « compte espèces » PEA ne donne pas les quantités.

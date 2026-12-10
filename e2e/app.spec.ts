@@ -38,13 +38,24 @@ async function importCourant(page: Page) {
   const dlg = sheet(page);
   await expect(dlg.getByText('Question 1 sur 4')).toBeVisible();
   await dlg.getByRole('button', { name: 'Salaire', exact: true }).click();
-  await expect(dlg.getByText('Question 2 sur 4')).toBeVisible();
+  await expect(dlg.getByText('2 / 4')).toBeVisible();
   // Après chaque réponse, la carte suivante s'affiche en haut.
   await dlg.getByRole('button', { name: 'Autre compte' }).click();
-  await expect(dlg.getByText('Question 3 sur 4')).toBeVisible();
+  await expect(dlg.getByText('3 / 4')).toBeVisible();
+  // Retour à la question précédente, et libellé exact de la banque.
+  await dlg.getByRole('button', { name: 'Question précédente' }).click();
+  await expect(dlg.getByText('2 / 4')).toBeVisible();
+  await dlg.getByRole('button', { name: 'Voir le libellé de la banque' }).click();
+  await expect(dlg.getByText(/Web M. Dupont Jean/).last()).toBeVisible();
+  await dlg.getByRole('button', { name: 'Autre compte' }).click();
+  await expect(dlg.getByText('3 / 4')).toBeVisible();
   await dlg.getByRole('button', { name: 'Supermarché' }).click();
-  await expect(dlg.getByText('Question 4 sur 4')).toBeVisible();
+  await expect(dlg.getByText('4 / 4')).toBeVisible();
   await dlg.getByRole('button', { name: 'Remboursement' }).first().click();
+  await expect(dlg.getByText('Cet argent sert à payer quel mois ?')).toBeVisible();
+  await dlg.getByRole('button', { name: /Novembre, le mois suivant/ }).click();
+  // Depuis la vérification, on peut encore revenir à la question du salaire.
+  await dlg.getByRole('button', { name: 'Question précédente' }).click();
   await expect(dlg.getByText('Cet argent sert à payer quel mois ?')).toBeVisible();
   await dlg.getByRole('button', { name: /Novembre, le mois suivant/ }).click();
   await expect(dlg.getByText('Relevé reconnu : Compte courant')).toBeVisible();

@@ -402,6 +402,24 @@ function Review({
   const [initialCount] = useState(questions.length);
 
   const [shiftAnswer, setShiftAnswer] = useState<IncomeShift | undefined>(undefined);
+  // Pour revenir à la question précédente : état avant chaque réponse.
+  const [history, setHistory] = useState<{ items: ImportItem[]; learned: Rule[] }[]>([]);
+  const [showRaw, setShowRaw] = useState(false);
+  const snapshot = () => setHistory((h) => [...h, { items, learned }]);
+  const goBack = () => {
+    const last = history.at(-1);
+    if (!last) return;
+    setItems(last.items);
+    setLearned(last.learned);
+    setHistory((h) => h.slice(0, -1));
+    setShowRaw(false);
+    toTop();
+  };
+  const backButton = history.length > 0 && (
+    <button type="button" onClick={goBack} className="press flex min-h-9 items-center gap-1 text-[13px] font-bold text-muted">
+      <ArrowLeft size={16} aria-hidden="true" /> Question précédente
+    </button>
+  );
   const question = skipQuestions ? undefined : questions[0];
   const editingItem = items.find((it) => it.id === editing);
   const edit = (id: string | null) => {
@@ -433,6 +451,7 @@ function Review({
     };
     return (
       <>
+        {backButton && <div className="pt-1">{backButton}</div>}
         <div className="flex flex-col items-center gap-2 pt-4 text-center">
           <span className="flex size-14 items-center justify-center rounded-full bg-surface-2 text-income">
             <CalendarClock size={26} aria-hidden="true" />
@@ -498,6 +517,8 @@ function Review({
   if (question) {
     const group = items.filter((it) => question.itemIds.includes(it.id));
     const answer = (a: Answer) => {
+      snapshot();
+      setShowRaw(false);
       setItems((all) => answerQuestion(all, question, a));
       toTop();
       if (remember) setLearned((r) => [...r.filter((x) => x.key !== question.key || x.direction !== question.direction), ruleFrom(question, a)]);
@@ -506,9 +527,16 @@ function Review({
     return (
       <>
         <div className="flex items-center justify-between pt-1">
-          <span className="text-[12px] font-bold text-muted">
-            Question {step} sur {initialCount}
-          </span>
+          {backButton || (
+            <span className="text-[12px] font-bold text-muted">
+              Question {step} sur {initialCount}
+            </span>
+          )}
+          {backButton && (
+            <span className="text-[12px] font-bold text-muted">
+              {step} / {initialCount}
+            </span>
+          )}
           <button type="button" onClick={() => {
               setSkipQuestions(true);
               toTop();
@@ -541,6 +569,25 @@ function Review({
               .join(' · ')}
             {group.length > 3 ? ' …' : ''}
           </p>
+          {/* D'où ça vient ? Le libellé exact de la banque (nom de l'émetteur, référence…). */}
+          <button
+            type="button"
+            onClick={() => setShowRaw((v) => !v)}
+            aria-expanded={showRaw}
+            className="press mt-1 flex min-h-9 items-center gap-1 text-[12px] font-bold text-accent"
+          >
+            {showRaw ? 'Masquer le libellé de la banque' : 'Voir le libellé de la banque'}
+            <ChevronDown size={14} className={showRaw ? 'rotate-180' : ''} aria-hidden="true" />
+          </button>
+          {showRaw && (
+            <ul className="flex w-full flex-col gap-1.5 rounded-2xl bg-surface-2 p-3 text-left text-[12px] break-words">
+              {group.slice(0, 5).map((it) => (
+                <li key={it.id}>
+                  <span className="font-bold">{formatDay(it.op.date)}</span> · {[it.op.label, ...it.op.details].join(' · ')}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <label className="flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 text-[13px] font-semibold">
           Retenir pour les prochains relevés
@@ -550,6 +597,8 @@ function Review({
         <button
           type="button"
           onClick={() => {
+            snapshot();
+            setShowRaw(false);
             setItems((all) => answerQuestion(all, question, group[0]!.suggestion));
             toTop();
           }}
@@ -585,8 +634,24 @@ function Review({
     }, `${txs.length} opération${txs.length > 1 ? 's' : ''} importée${txs.length > 1 ? 's' : ''}`, txs.map((t) => t.date).sort().at(-1)?.slice(0, 7));
   };
 
+  const canGoBack = history.length > 0 || shiftAnswer !== undefined;
   return (
     <>
+      {canGoBack && (
+        <button
+          type="button"
+          onClick={() => {
+            setSkipQuestions(false);
+            if (shiftAnswer !== undefined && data.incomeShift === undefined) {
+              setShiftAnswer(undefined);
+              toTop();
+            } else goBack();
+          }}
+          className="press flex min-h-9 items-center gap-1 self-start pt-1 text-[13px] font-bold text-muted"
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> Question précédente
+        </button>
+      )}
       {statementKind(statement) === 'checking' && (
         <div className="flex justify-center">
           <KindChip kind="checking" />
