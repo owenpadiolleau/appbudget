@@ -64,7 +64,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
         </div>
 
         <div className="flex flex-col gap-1">
-          <span className="tabular text-[38px] leading-tight font-extrabold tracking-tight">{formatEUR(value)}</span>
+          <span className="tabular font-display text-[38px] leading-tight font-extrabold tracking-tight">{formatEUR(value)}</span>
           {portfolio && (account.holdings?.length ?? 0) > 0 && (
             <span className="tabular text-[13px] font-bold" style={{ color: gainColor(gain) }}>
               {formatSigned(gain)} · {formatPct(gainPct)} de plus-value

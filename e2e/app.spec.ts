@@ -65,7 +65,7 @@ async function importCourant(page: Page) {
 
 test('premier lancement : profils avec photo et emoji au choix, puis « Qui est là ? » à la réouverture', async ({ page, context }) => {
   await page.goto('./');
-  await expect(page.getByRole('heading', { name: /Ton argent/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /tu sais où tu en es/ })).toBeVisible();
   await page.getByRole('button', { name: /C'est parti/ }).click();
   await expect(page.getByLabel('Étape 1 sur 3')).toBeVisible();
   await page.getByLabel('Ton prénom').fill('Jean');
@@ -202,9 +202,9 @@ test('repartir de zéro ramène à l’écran de bienvenue', async ({ page }) =>
   await tab(page, 'Réglages').click();
   await page.getByRole('button', { name: /Repartir de zéro/ }).click();
   await page.getByRole('button', { name: 'Tout effacer' }).click();
-  await expect(page.getByRole('heading', { name: /Ton argent/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /tu sais où tu en es/ })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: /Ton argent/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /tu sais où tu en es/ })).toBeVisible();
 });
 
 test('mise en page adaptée à l’écran', async ({ page }) => {

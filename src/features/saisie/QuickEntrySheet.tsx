@@ -148,7 +148,7 @@ export function QuickEntrySheet({ onClose, onSaved, editing, initialMode }: Prop
         <div className="flex flex-col items-center gap-2">
           <div
             key={shake}
-            className={`tabular text-[48px] leading-none font-extrabold tracking-tight ${shake ? 'shake' : ''}`}
+            className={`tabular font-display text-[48px] leading-none font-extrabold tracking-tight ${shake ? 'shake' : ''}`}
             style={{ color: amount ? modeColor : 'var(--muted)' }}
             aria-live="polite"
           >

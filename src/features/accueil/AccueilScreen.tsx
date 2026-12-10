@@ -170,7 +170,7 @@ export function AccueilScreen({ data, onNavigate, onAdd, onImport, onOpenTx, onO
         <span className="text-[13px] font-semibold text-hero-muted">
           {inProgress ? `Dépensé depuis le 1er ${monthName(month)}` : `Dépensé en ${monthName(month)}`}
         </span>
-        <span className="tabular text-[40px] leading-none font-extrabold tracking-tight">{formatEURRound(s.expenses)}</span>
+        <span className="tabular font-display text-[40px] leading-none font-extrabold tracking-tight">{formatEURRound(s.expenses)}</span>
         <div className="flex flex-wrap items-center gap-2">
           {vsPrev !== null && (
             <DeltaPill value={vsPrev} suffix={inProgress ? `vs même date ${ofMonth(prev)}` : `vs ${monthName(prev)}`} onDark />

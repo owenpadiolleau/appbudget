@@ -81,7 +81,7 @@ export function PatrimoineScreen({ data, onOpenAccount, onAddAccount, onChecking
       <section className="rise flex flex-col gap-4 rounded-card bg-hero p-5 text-hero-ink">
         <div>
           <p className="text-[13px] font-semibold text-hero-muted">Patrimoine net</p>
-          <p className="tabular text-[38px] leading-tight font-extrabold tracking-tight">{formatEURRound(w.total)}</p>
+          <p className="tabular font-display text-[38px] leading-tight font-extrabold tracking-tight">{formatEURRound(w.total)}</p>
           {costBasis > 0 && (
             <p className="tabular text-[12px] font-bold text-[#5EE0B5]">
               {formatSigned(w.marketGain)} de plus-value en bourse · {formatPct(w.marketGain / costBasis)}

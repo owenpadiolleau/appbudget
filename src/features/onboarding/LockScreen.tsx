@@ -4,6 +4,7 @@ import { PIN_LENGTH, biometricName, checkPin, verifyBiometric } from '../../lib/
 import { activeProfile, firstName } from '../../store/profiles';
 import { useApp } from '../../store/useApp';
 import { Avatar } from '../profils/Avatar';
+import { Logo } from '../../components/Logo';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', 'back'] as const;
 
@@ -69,6 +70,7 @@ export function LockScreen() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-between gap-6 safe-top px-6 pb-12">
       <div className="rise flex flex-col items-center gap-3 pt-6 text-center">
+        <Logo size={20} className="mb-3" />
         <Avatar profile={profile} size={84} />
         <h1 className="text-[24px] font-extrabold tracking-tight">Bonjour {firstName(profile.name)}</h1>
         <p className="text-[14px] text-muted">Entre ton code pour ouvrir l'app</p>
