@@ -3,28 +3,21 @@ import { Card } from '../../components/ui/Card';
 import { Ring } from '../../components/ui/Ring';
 import { TxRow } from '../../components/ui/TxRow';
 import { formatMonth } from '../../lib/dates';
-import {
-  checkingBalance,
-  currentMonth,
-  monthSummary,
-  netWorth,
-  transactionsForMonth,
-  type Account,
-  type Transaction,
-} from '../../lib/finance';
+import { checkingBalance, currentMonth, monthSummary, netWorth, transactionsForMonth } from '../../lib/finance';
+import type { AppData } from '../../store/types';
 import { formatEURRound, formatPct, formatSigned } from '../../lib/format';
 import type { Tab } from '../../components/BottomNav';
 
 interface Props {
-  transactions: Transaction[];
-  accounts: Account[];
-  checkingStartBalance: number;
+  data: AppData;
   onNavigate: (t: Tab) => void;
+  onAdd: () => void;
 }
 
 const LEVEL_COLOR = { ok: 'var(--accent)', warn: 'var(--warn)', over: 'var(--danger)' } as const;
 
-export function AccueilScreen({ transactions, accounts, checkingStartBalance, onNavigate }: Props) {
+export function AccueilScreen({ data, onNavigate, onAdd }: Props) {
+  const { transactions, accounts, checkingStartBalance } = data;
   const month = currentMonth();
   const s = monthSummary(transactions, month);
   const checking = checkingBalance(checkingStartBalance, transactions, month);
@@ -41,6 +34,15 @@ export function AccueilScreen({ transactions, accounts, checkingStartBalance, on
           <p className="text-[13px] font-medium text-muted">{formatMonth(month)}</p>
           <h1 className="mt-0.5 text-[24px] font-extrabold tracking-tight">Bonjour</h1>
         </div>
+        {data.mode === 'demo' && (
+          <button
+            type="button"
+            onClick={() => onNavigate('compte')}
+            className="press min-h-8 rounded-full bg-surface px-3 text-[12px] font-bold text-saving shadow-card"
+          >
+            Mode exemple
+          </button>
+        )}
       </header>
 
       <Card className="rise flex flex-col items-center gap-4 p-5">
@@ -114,11 +116,20 @@ export function AccueilScreen({ transactions, accounts, checkingStartBalance, on
             Voir tout
           </button>
         </div>
-        <ul>
-          {recent.map((t) => (
-            <TxRow key={t.id} tx={t} />
-          ))}
-        </ul>
+        {recent.length > 0 ? (
+          <ul>
+            {recent.map((t) => (
+              <TxRow key={t.id} tx={t} />
+            ))}
+          </ul>
+        ) : (
+          <div className="flex flex-col items-center gap-2 py-6 text-center">
+            <p className="text-[14px] font-bold">Aucune opération ce mois-ci</p>
+            <button type="button" onClick={onAdd} className="press min-h-10 rounded-full bg-accent px-4 text-[13px] font-bold text-white">
+              Ajouter ma première dépense
+            </button>
+          </div>
+        )}
       </Card>
     </div>
   );

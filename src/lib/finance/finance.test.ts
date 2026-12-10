@@ -207,3 +207,17 @@ describe('patrimoine net', () => {
     expect(netWorth(accounts, 1500, 'couple').total).toBe(6000 + 2400 + 3200 + 600 + 1500);
   });
 });
+
+import { recentCategories } from './recents';
+
+describe('catégories récentes', () => {
+  it('renvoie les dernières catégories distinctes', () => {
+    const txs = [
+      tx({ type: 'expense', amount: 1, date: '2026-03-01', category: 'a' }),
+      tx({ type: 'expense', amount: 1, date: '2026-03-04', category: 'b' }),
+      tx({ type: 'expense', amount: 1, date: '2026-03-03', category: 'a' }),
+      tx({ type: 'income', amount: 1, date: '2026-03-05', category: 'salaire' }),
+    ];
+    expect(recentCategories(txs, 'expense')).toEqual(['b', 'a']);
+  });
+});

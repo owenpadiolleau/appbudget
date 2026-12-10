@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
 /*
- * Design system « Lumière » : tokens en variables CSS, clair par défaut,
- * sombre automatique selon le réglage du téléphone / de l'ordi.
+ * Design system « Lumière » : tokens en variables CSS, clair par défaut.
+ * Le mode sombre s'active via data-theme="dark" sur <html> (réglage Clair / Sombre / Auto, voir lib/theme.ts).
  */
 :root {
   --bg: #f3f4f6;
@@ -14,6 +14,8 @@
   --hero: #0e1a2b;
   --hero-ink: #ffffff;
   --hero-muted: #aeb8c6;
+  --selected: #0e1a2b;
+  --selected-ink: #ffffff;
   --accent: #10a37f;
   --income: #0b7a5a;
   --expense: #c2410c;
@@ -32,8 +34,7 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme='dark'] {
     --bg: #0b0f17;
     --surface: #151b26;
     --surface-2: #1e2532;
@@ -43,6 +44,8 @@
     --hero: #1b2433;
     --hero-ink: #f2f4f7;
     --hero-muted: #9aa4b2;
+  --selected: #f2f4f7;
+  --selected-ink: #0b0f17;
     --accent: #22c493;
     --income: #3ddba8;
     --expense: #fb8a5b;
@@ -59,7 +62,6 @@
     --shadow-card: 0 0 0 1px var(--line);
     --shadow-float: 0 0 0 1px var(--line), 0 8px 30px rgb(0 0 0 / 0.4);
     color-scheme: dark;
-  }
 }
 
 @theme inline {
@@ -73,6 +75,8 @@
   --color-hero: var(--hero);
   --color-hero-ink: var(--hero-ink);
   --color-hero-muted: var(--hero-muted);
+  --color-selected: var(--selected);
+  --color-selected-ink: var(--selected-ink);
   --color-accent: var(--accent);
   --color-income: var(--income);
   --color-expense: var(--expense);
@@ -102,6 +106,13 @@ body {
 
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+.sheet-up { animation: sheet-up 340ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.fade-in { animation: fade-in 240ms ease both; }
+@keyframes shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.shake { animation: shake 360ms ease; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
