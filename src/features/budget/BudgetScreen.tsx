@@ -7,6 +7,7 @@ import { EXPENSE_FAMILIES, findCategory, findFamily } from '../../data/categorie
 import { formatDay } from '../../lib/dates';
 import {
   currentMonth,
+  defaultReviewMonth,
   monthSummary,
   spendingByFamily,
   transactionsForMonth,
@@ -29,7 +30,8 @@ const tone = (t: string) => `var(--tone-${t})`;
 
 export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
   const now = currentMonth();
-  const [month, setMonth] = useState<Month>(initialMonth && initialMonth < now ? initialMonth : now);
+  // Comme l'accueil : on ouvre sur le dernier mois qui a des opérations (le mois écoulé en début de mois).
+  const [month, setMonth] = useState<Month>(initialMonth && initialMonth <= now ? initialMonth : defaultReviewMonth(data.transactions, now));
   const [open, setOpen] = useState<string | null>(null);
 
   const s = monthSummary(data.transactions, month);

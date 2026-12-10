@@ -14,6 +14,8 @@ interface Props {
   onSaved: (tx: Transaction, previous?: Transaction) => void;
   /** Opération stockée à modifier (absente = nouvelle saisie). */
   editing?: Transaction;
+  /** Type choisi dans le menu + (Dépense par défaut). */
+  initialMode?: TxType;
 }
 
 const MODES: { id: TxType; label: string; color: string }[] = [
@@ -32,7 +34,7 @@ const isoLocal = (d: Date) =>
 const toneColor = (tone: string) => `var(--tone-${tone})`;
 
 /** Feuille de saisie rapide : montant au clavier intégré, puis un toucher sur une catégorie. */
-export function QuickEntrySheet({ onClose, onSaved, editing }: Props) {
+export function QuickEntrySheet({ onClose, onSaved, editing, initialMode }: Props) {
   const data = useApp((s) => s.data);
   const add = useApp((s) => s.add);
   const update = useApp((s) => s.update);
@@ -40,7 +42,7 @@ export function QuickEntrySheet({ onClose, onSaved, editing }: Props) {
   const today = isoLocal(new Date());
   const yesterday = isoLocal(new Date(Date.now() - 86_400_000));
 
-  const [mode, setMode] = useState<TxType>(editing?.type ?? 'expense');
+  const [mode, setMode] = useState<TxType>(editing?.type ?? initialMode ?? 'expense');
   const [amount, setAmount] = useState(editing ? String(editing.amount).replace('.', ',') : '');
   const [date, setDate] = useState(editing?.date ?? today);
   const [recurring, setRecurring] = useState(editing?.recurring ?? false);

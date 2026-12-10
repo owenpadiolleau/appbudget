@@ -1,15 +1,19 @@
-import { AlertTriangle, ArrowLeft, Check, ChevronDown, CircleDashed, FileUp, Lock, ShieldCheck } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronDown, CircleDashed, FileUp, Lock, ShieldCheck } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '../../components/ui/Sheet';
 import { accountIcon } from '../../data/accountIcons';
 import { findCategory } from '../../data/categories';
-import { formatDay } from '../../lib/dates';
+import { formatDay, monthName } from '../../lib/dates';
 import {
   accountFlows,
   accountValue,
   addHistory,
   canReceiveSaving,
   investedByLine,
+  addMonths,
+  monthOf,
+  SHIFTABLE_INCOME,
+  type IncomeShift,
   isPortfolio,
   sum,
   type Account,
@@ -21,10 +25,12 @@ import {
   holderTokens,
   looksLikeSavingsStatement,
   matchAccount,
+  accountFromStatement,
+  statementKind,
+  type StatementKind,
   normalize,
   planImport,
   planSavingsImport,
-  suggestedAccountName,
   questionsFor,
   readStatementFile,
   ruleFrom,
@@ -34,7 +40,7 @@ import {
   type ParsedStatement,
   type Rule,
 } from '../../lib/import';
-import { addAccount, addTransactions, replaceAccount, setCheckingBalanceAt, upsertRule } from '../../store/actions';
+import { addAccount, addTransactions, replaceAccount, setCheckingBalanceAt, setIncomeShift, upsertRule } from '../../store/actions';
 import type { AppData } from '../../store/types';
 import { CategoryPicker } from './CategoryPicker';
 
@@ -49,11 +55,14 @@ interface Props {
   data: AppData;
   /** Import lancé depuis la fiche d'un compte d'épargne. */
   accountId?: string;
+  /** Fichier déjà choisi (déposé sur le bouton +) : lu dès l'ouverture. */
+  initialFile?: File;
   onClose: () => void;
   /** Applique l'import ; `month` = mois à afficher ensuite dans Budget. */
   onDone: (fn: (d: AppData) => AppData, message: string, month?: string) => void;
 }
 
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const digits = (s: string | undefined) => (s ?? '').replace(/\D/g, '');
 const sameNumber = (a: string | undefined, b: string | undefined) => {
   const x = digits(a);
@@ -63,9 +72,11 @@ const sameNumber = (a: string | undefined, b: string | undefined) => {
 const toneVar = (tone: string) => (tone === 'income' ? 'var(--income)' : tone === 'saving' ? 'var(--saving)' : `var(--tone-${tone})`);
 
 /** Import d'un relevé : choix du fichier, questions sur les opérations inconnues, revue, ajout au budget. */
-export function ImportSheet({ data, accountId, onClose, onDone }: Props) {
-  const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
+export function ImportSheet({ data, accountId, initialFile, onClose, onDone }: Props) {
+  const [phase, setPhase] = useState<Phase>({ kind: initialFile ? 'loading' : 'pick' });
   const input = useRef<HTMLInputElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const toTop = () => scroller.current?.scrollTo({ top: 0, behavior: 'smooth' });
   const savingAccounts = data.accounts.filter(canReceiveSaving);
 
   const open = async (file: File) => {
@@ -81,7 +92,8 @@ export function ImportSheet({ data, accountId, onClose, onDone }: Props) {
       if (chosen) setPhase({ kind: 'savings', statement, account: chosen });
       else if (sameNumber(data.checkingNumber, statement.accountNumber)) setPhase({ kind: 'review', statement });
       else if (match) setPhase({ kind: 'savings', statement, account: match });
-      else if (looksLikeSavingsStatement(statement)) setPhase({ kind: 'which', statement });
+      // Livret / PEA inconnu de l'app : on prépare directement le compte qui va avec.
+      else if (looksLikeSavingsStatement(statement)) setPhase({ kind: 'savings', statement, account: accountFromStatement(statement, crypto.randomUUID()), isNew: true });
       else if (savingAccounts.length > 0 && statement.accountNumber && !/CHEQUE|COURANT|DEPOT/.test(normalize(statement.accountLabel ?? ''))) {
         setPhase({ kind: 'which', statement });
       } else setPhase({ kind: 'review', statement });
@@ -90,9 +102,17 @@ export function ImportSheet({ data, accountId, onClose, onDone }: Props) {
     }
   };
 
+  const started = useRef(false);
+  useEffect(() => {
+    if (!initialFile || started.current) return;
+    started.current = true;
+    void open(initialFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFile]);
+
   return (
     <Sheet label="Importer un relevé" onClose={onClose}>
-      <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1 pt-1 pb-2">
+      <div ref={scroller} className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1 pt-1 pb-2">
         {phase.kind === 'pick' && (
           <>
             <h2 className="text-center text-[18px] font-extrabold">Importer un relevé</h2>
@@ -168,11 +188,12 @@ export function ImportSheet({ data, accountId, onClose, onDone }: Props) {
             account={phase.account}
             isNew={phase.isNew ?? false}
             onBack={() => setPhase({ kind: 'review', statement: phase.statement })}
+            onOther={phase.isNew ? () => setPhase({ kind: 'which', statement: phase.statement }) : undefined}
             onConfirm={(fn, message) => onDone(fn, message)}
           />
         )}
 
-        {phase.kind === 'review' && <Review data={data} statement={phase.statement} onDone={onDone} />}
+        {phase.kind === 'review' && <Review data={data} statement={phase.statement} onDone={onDone} toTop={toTop} />}
       </div>
     </Sheet>
   );
@@ -190,19 +211,10 @@ function WhichAccount({
   onAccount: (a: Account, isNew?: boolean) => void;
 }) {
   const savings = looksLikeSavingsStatement(statement);
-  const name = suggestedAccountName(statement);
+  const fresh = useMemo(() => accountFromStatement(statement, crypto.randomUUID()), [statement]);
+  const name = fresh.name;
   const create = () => {
-    const portfolio = /\bPEA\b|TITRES/i.test(statement.accountLabel ?? '');
-    const account: Account = {
-      id: crypto.randomUUID(),
-      name,
-      icon: portfolio ? 'trending-up' : 'piggy-bank',
-      kind: portfolio ? 'invest' : 'precaution',
-      owner: 'me',
-      number: digits(statement.accountNumber) || undefined,
-      ...(portfolio ? { cash: 0, holdings: [] } : { value: 0 }),
-    };
-    onAccount(account, true);
+    onAccount(fresh, true);
   };
   return (
     <>
@@ -250,12 +262,14 @@ function SavingsStatement({
   account,
   isNew,
   onBack,
+  onOther,
   onConfirm,
 }: {
   statement: ParsedStatement;
   account: Account;
   isNew: boolean;
   onBack: () => void;
+  onOther?: () => void;
   onConfirm: (fn: (d: AppData) => AppData, message: string) => void;
 }) {
   const portfolio = isPortfolio(account);
@@ -287,6 +301,7 @@ function SavingsStatement({
         <span className="flex size-14 items-center justify-center rounded-full bg-surface-2 text-saving">
           <Icon size={26} aria-hidden="true" />
         </span>
+        <KindChip kind={statementKind(statement)} />
         <h2 className="text-[18px] font-extrabold">Relevé de ton {account.name}</h2>
         <p className="text-[13px] text-muted">Rangé dans ton {account.name}, en dehors du budget : tes virements sont déjà comptés côté compte courant.</p>
       </div>
@@ -333,9 +348,16 @@ function SavingsStatement({
         {plan.ops.length > 0 ? ` (${plan.ops.length})` : ''}
       </button>
       {portfolio && <p className="text-center text-[12px] text-muted">Le relevé espèces ne donne pas le nombre de titres : ajoute-les dans tes lignes pour suivre leur valeur.</p>}
-      <button type="button" onClick={onBack} className="press min-h-11 text-[13px] font-bold text-muted">
-        Non, c'est mon compte courant
-      </button>
+      <div className="flex justify-center gap-4">
+        {onOther && (
+          <button type="button" onClick={onOther} className="press min-h-11 text-[13px] font-bold text-muted">
+            C'est un autre compte
+          </button>
+        )}
+        <button type="button" onClick={onBack} className="press min-h-11 text-[13px] font-bold text-muted">
+          C'est mon compte courant
+        </button>
+      </div>
     </>
   );
 }
@@ -355,10 +377,13 @@ function Review({
   data,
   statement,
   onDone,
+  toTop,
 }: {
   data: AppData;
   statement: ParsedStatement;
   onDone: (fn: (d: AppData) => AppData, message: string, month?: string) => void;
+  /** Remonte en haut de la feuille (après chaque réponse). */
+  toTop: () => void;
 }) {
   const [items, setItems] = useState<ImportItem[]>(() =>
     planImport(statement, data.transactions, {
@@ -376,8 +401,63 @@ function Review({
   const questions = useMemo(() => questionsFor(items), [items]);
   const [initialCount] = useState(questions.length);
 
+  const [shiftAnswer, setShiftAnswer] = useState<IncomeShift | undefined>(undefined);
   const question = skipQuestions ? undefined : questions[0];
   const editingItem = items.find((it) => it.id === editing);
+  const edit = (id: string | null) => {
+    setEditing(id);
+    toTop();
+  };
+
+  // Salaire ou aides reçus en fin de mois : servent-ils au mois suivant ? (demandé une seule fois)
+  const payItems = items.filter(
+    (it) =>
+      it.include &&
+      it.suggestion.type === 'income' &&
+      it.suggestion.confidence !== 'ask' &&
+      (SHIFTABLE_INCOME as readonly string[]).includes(it.suggestion.category) &&
+      Number(it.op.date.slice(8, 10)) >= 15,
+  );
+  const pay = payItems.find((it) => it.suggestion.category === 'salaire') ?? payItems[0];
+  const askShift = !question && !editingItem && data.incomeShift === undefined && shiftAnswer === undefined && pay !== undefined;
+
+  if (askShift && pay) {
+    const day = Number(pay.op.date.slice(8, 10));
+    const fromDay = Math.min(20, day);
+    const received = monthOf(pay.op.date);
+    const next = addMonths(received, 1);
+    const what = pay.suggestion.category === 'salaire' ? 'Ton salaire' : 'Tes aides';
+    const choose = (enabled: boolean) => {
+      setShiftAnswer({ enabled, fromDay });
+      toTop();
+    };
+    return (
+      <>
+        <div className="flex flex-col items-center gap-2 pt-4 text-center">
+          <span className="flex size-14 items-center justify-center rounded-full bg-surface-2 text-income">
+            <CalendarClock size={26} aria-hidden="true" />
+          </span>
+          <p className="text-[13px] font-semibold text-muted">Une dernière question</p>
+          <h2 className="text-[20px] font-extrabold">
+            {what} arrive{pay.suggestion.category === 'salaire' ? '' : 'nt'} le {formatDay(pay.op.date)}.
+          </h2>
+          <p className="text-[14px]">Cet argent sert à payer quel mois ?</p>
+          <p className="tabular text-[13px] text-muted">
+            {pay.name} · {formatEUR(pay.op.amount)}
+          </p>
+        </div>
+        <button type="button" onClick={() => choose(true)} className="press min-h-14 rounded-2xl bg-accent px-4 text-[15px] font-bold text-white">
+          {capitalize(monthName(next))}, le mois suivant
+        </button>
+        <button type="button" onClick={() => choose(false)} className="press min-h-14 rounded-2xl bg-surface-2 px-4 text-[15px] font-bold">
+          {capitalize(monthName(received))}, le mois où il arrive
+        </button>
+        <p className="text-center text-[12px] text-muted">
+          Ça s'appliquera au salaire et aux aides reçus à partir du {fromDay} du mois. Modifiable dans Compte.
+        </p>
+      </>
+    );
+  }
 
   if (editingItem) {
     return (
@@ -391,7 +471,7 @@ function Review({
           type="button"
           onClick={() => {
             setItems((all) => all.map((it) => (it.id === editingItem.id ? { ...it, include: !it.include } : it)));
-            setEditing(null);
+            edit(null);
           }}
           className="press min-h-11 rounded-2xl border border-line text-[13px] font-bold"
         >
@@ -408,7 +488,7 @@ function Review({
                   : it,
               ),
             );
-            setEditing(null);
+            edit(null);
           }}
         />
       </>
@@ -419,6 +499,7 @@ function Review({
     const group = items.filter((it) => question.itemIds.includes(it.id));
     const answer = (a: Answer) => {
       setItems((all) => answerQuestion(all, question, a));
+      toTop();
       if (remember) setLearned((r) => [...r.filter((x) => x.key !== question.key || x.direction !== question.direction), ruleFrom(question, a)]);
     };
     const step = initialCount - questions.length + 1;
@@ -428,7 +509,10 @@ function Review({
           <span className="text-[12px] font-bold text-muted">
             Question {step} sur {initialCount}
           </span>
-          <button type="button" onClick={() => setSkipQuestions(true)} className="press min-h-9 text-[13px] font-bold text-accent">
+          <button type="button" onClick={() => {
+              setSkipQuestions(true);
+              toTop();
+            }} className="press min-h-9 text-[13px] font-bold text-accent">
             Tout voir
           </button>
         </div>
@@ -465,7 +549,10 @@ function Review({
         <CategoryPicker direction={question.direction} accounts={data.accounts} accountsFirst={question.kind === 'target'} onPick={answer} />
         <button
           type="button"
-          onClick={() => setItems((all) => answerQuestion(all, question, group[0]!.suggestion))}
+          onClick={() => {
+            setItems((all) => answerQuestion(all, question, group[0]!.suggestion));
+            toTop();
+          }}
           className="press min-h-11 text-[13px] font-bold text-muted"
         >
           Je ne sais pas, passer
@@ -491,6 +578,8 @@ function Review({
       for (const r of learned) next = upsertRule(next, r);
       const number = digits(statement.accountNumber);
       if (number) next = { ...next, checkingNumber: number };
+      const shift = shiftAnswer ?? next.incomeShift;
+      if (shift) next = setIncomeShift(next, shift);
       if (recalibrate && closing !== undefined && closingDate) next = setCheckingBalanceAt(next, closing, closingDate);
       return next;
     }, `${txs.length} opération${txs.length > 1 ? 's' : ''} importée${txs.length > 1 ? 's' : ''}`, txs.map((t) => t.date).sort().at(-1)?.slice(0, 7));
@@ -498,6 +587,11 @@ function Review({
 
   return (
     <>
+      {statementKind(statement) === 'checking' && (
+        <div className="flex justify-center">
+          <KindChip kind="checking" />
+        </div>
+      )}
       <h2 className="text-center text-[18px] font-extrabold">Vérifie avant d'importer</h2>
       <CheckBanner statement={statement} />
 
@@ -525,11 +619,11 @@ function Review({
       <p className="text-[12px] text-muted">Touche une opération pour changer sa catégorie ou l'enlever.</p>
       <div className="flex flex-col gap-2">
         {groups.map((g) => (
-          <CategoryGroup key={g.id} id={g.id} items={g.items} accounts={data.accounts} onEdit={setEditing} />
+          <CategoryGroup key={g.id} id={g.id} items={g.items} accounts={data.accounts} onEdit={edit} />
         ))}
       </div>
 
-      {left.length > 0 && <CategoryGroup id="__left" items={left} accounts={data.accounts} onEdit={setEditing} />}
+      {left.length > 0 && <CategoryGroup id="__left" items={left} accounts={data.accounts} onEdit={edit} />}
 
       <div className="flex flex-col gap-2">
         {statement.closingBalance !== undefined && statement.closingDate && (
@@ -687,5 +781,21 @@ function CategoryGroup({
         </ul>
       )}
     </div>
+  );
+}
+
+const KIND_LABEL: Record<StatementKind, string> = {
+  pea: 'PEA',
+  livret: 'Livret',
+  savings: 'Compte épargne',
+  checking: 'Compte courant',
+};
+
+/** Pastille « Relevé reconnu : … ». */
+function KindChip({ kind }: { kind: StatementKind }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-[12px] font-bold text-income">
+      <Check size={14} aria-hidden="true" /> Relevé reconnu : {KIND_LABEL[kind]}
+    </span>
   );
 }

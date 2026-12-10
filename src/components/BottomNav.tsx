@@ -45,7 +45,7 @@ export function BottomNav({ tab, onTab, onAdd }: Props) {
         <button
           type="button"
           onClick={onAdd}
-          aria-label="Ajouter une opération"
+          aria-label="Ajouter"
           className="press flex size-[52px] items-center justify-center rounded-full bg-accent text-white shadow-[0_6px_16px_rgb(16_163_127/0.35)]"
         >
           <Plus size={24} strokeWidth={2.6} aria-hidden="true" />

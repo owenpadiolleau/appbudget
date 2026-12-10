@@ -4,6 +4,8 @@ import {
   recalibrateStartBalance,
   recalibrateStartBalanceAt,
   sellHolding,
+  withIncomeShift,
+  type IncomeShift,
   type Account,
   type Holding,
   type Month,
@@ -117,6 +119,11 @@ export function setCheckingBalanceAt(data: AppData, actual: number, isoDate: str
 export function upsertRule(data: AppData, rule: Rule): AppData {
   const rules = (data.rules ?? []).filter((r) => r.key !== rule.key || r.direction !== rule.direction);
   return { ...data, rules: [...rules, rule] };
+}
+
+/** Règle le « mois du salaire » et l'applique à toutes les opérations existantes. */
+export function setIncomeShift(data: AppData, shift: IncomeShift): AppData {
+  return { ...data, incomeShift: shift, transactions: data.transactions.map((t) => withIncomeShift(t, shift)) };
 }
 
 /** Oublie une règle apprise. */

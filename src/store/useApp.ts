@@ -1,12 +1,14 @@
 import { create } from 'zustand';
 import { demoData } from '../data/demo';
-import type { Transaction } from '../lib/finance';
+import { withIncomeShift, type Transaction } from '../lib/finance';
 import { addTransaction, removeTransaction, updateTransaction } from './actions';
 import {
   addProfile as addProfileTo,
   defaultIndex,
   removeProfile as removeProfileFrom,
   renameProfile as renameProfileIn,
+  setupProfiles as setupProfilesIn,
+  updateProfile as updateProfileIn,
   switchProfile as switchProfileIn,
   type ProfileIndex,
 } from './profiles';
@@ -30,8 +32,12 @@ interface AppState {
   /** Efface les données du profil actif. */
   reset: () => Promise<void>;
   switchProfile: (id: string) => Promise<void>;
-  addProfile: (name: string) => Promise<void>;
+  addProfile: (name: string, emoji?: string) => Promise<void>;
   renameProfile: (id: string, name: string) => void;
+  /** Change le prénom et/ou l'avatar d'un profil. */
+  editProfile: (id: string, patch: { name?: string; emoji?: string }) => void;
+  /** Parcours de départ : crée tous les profils d'un coup, puis ouvre `activeIndex`. */
+  setupProfiles: (people: { name: string; emoji?: string }[], activeIndex: number) => Promise<void>;
   /** Supprime un profil et toutes ses données. */
   deleteProfile: (id: string) => Promise<void>;
 }
@@ -78,9 +84,9 @@ export const useApp = create<AppState>((setState, getState) => {
       setState({ data });
       persist(data);
     },
-    add: (tx) => update((d) => addTransaction(d, tx)),
+    add: (tx) => update((d) => addTransaction(d, withIncomeShift(tx, d.incomeShift))),
     remove: (id) => update((d) => removeTransaction(d, id)),
-    update: (id, tx) => update((d) => updateTransaction(d, id, tx)),
+    update: (id, tx) => update((d) => updateTransaction(d, id, withIncomeShift(tx, d.incomeShift))),
     apply: update,
     reset: async () => {
       await repo.clear(getState().profiles.activeId);
@@ -91,12 +97,19 @@ export const useApp = create<AppState>((setState, getState) => {
       setState({ data: undefined });
       await loadActive();
     },
-    addProfile: async (name) => {
-      saveIndex(addProfileTo(getState().profiles, name, crypto.randomUUID()));
+    addProfile: async (name, emoji) => {
+      saveIndex(addProfileTo(getState().profiles, name, crypto.randomUUID(), emoji));
       setState({ data: undefined });
       await loadActive();
     },
     renameProfile: (id, name) => saveIndex(renameProfileIn(getState().profiles, id, name)),
+    editProfile: (id, patch) => saveIndex(updateProfileIn(getState().profiles, id, patch)),
+    setupProfiles: async (people, activeIndex) => {
+      const index = setupProfilesIn(people, () => crypto.randomUUID());
+      saveIndex(switchProfileIn(index, index.profiles[activeIndex]?.id ?? index.activeId));
+      setState({ data: undefined });
+      await loadActive();
+    },
     deleteProfile: async (id) => {
       const before = getState().profiles;
       const next = removeProfileFrom(before, id);

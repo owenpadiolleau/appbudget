@@ -1,4 +1,4 @@
-import type { Account, Transaction } from '../lib/finance';
+import type { Account, IncomeShift, Transaction } from '../lib/finance';
 import type { Rule } from '../lib/import/types';
 
 export type { Rule };
@@ -14,6 +14,10 @@ export interface AppData {
   rules?: Rule[];
   /** Numéro du compte courant, retenu au premier import pour reconnaître ses relevés. */
   checkingNumber?: string;
+  /** « Mois du salaire » : absent = jamais demandé. */
+  incomeShift?: IncomeShift;
+  /** Date ISO de la dernière sauvegarde (pour le rappel). */
+  lastBackupAt?: string;
 }
 
 export const emptyData = (checkingStartBalance = 0): AppData => ({

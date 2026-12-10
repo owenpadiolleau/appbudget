@@ -49,7 +49,7 @@ export function checkingEffectsUntil(txs: readonly Transaction[], isoDate: strin
       continue;
     }
     for (let m = monthOf(t.date), i = 0; m <= endMonth && i < 1200; m = addMonths(m, 1), i++) {
-      const inst = transactionsForMonth([t], m)[0];
+      const inst = transactionsForMonth([{ ...t, countsNextMonth: false }], m)[0];
       if (inst && inst.date <= isoDate) parts.push(effect(t));
     }
   }

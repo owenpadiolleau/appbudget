@@ -70,6 +70,8 @@ Pour un mois M :
 
 **Récurrentes** : stockées une fois avec leur date de départ, elles apparaissent chaque mois ≥ ce mois, même jour (borné à la fin du mois). Supprimer une récurrente la supprime pour tous les mois (le dire dans l'UI). À venir : édition, pause, date de fin.
 
+**Mois du salaire** : option `incomeShift` (jour ≥ N, par défaut proposé à l'import) : un salaire ou une aide reçu à partir de ce jour compte pour le mois suivant (`countsNextMonth`). Le solde du compte courant reste daté au jour réel.
+
 **Compte courant** = solde de départ + Σ effets (revenu +, dépense −, épargne −), les récurrentes comptant une fois par mois jusqu'au mois courant. Recaler le solde à la valeur réelle v : solde de départ = v − Σ effets.
 
 **Virement d'épargne** : crée une opération `saving` et crédite le compte cible (liquidités si compte à lignes, sinon valeur). L'annuler fait l'inverse. Jamais vers un compte du partenaire.
@@ -113,6 +115,7 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 8. Livret A et PEA analysés : historique, versé / retiré / investi / intérêts du mois, investi par ligne ✅
 9. Profils d'utilisateurs sur le même appareil (choix d'Owen) ✅ ; plus tard : vue Couple
 10. App installable et sauvegarde JSON ✅ ; plus tard : assistant IA pour classer les opérations
+11. Accueil de départ avec création des profils, sauvegarde chiffrée, mois du salaire, Budget ouvert sur le mois précédent ✅
 
 ## Profils (`src/store/profiles.ts`)
 
@@ -121,6 +124,7 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 
 ## Import de relevés (`src/lib/import`)
 
+- Bouton + : menu « Déposer un relevé » (type reconnu seul : compte courant, livret, PEA ; compte d'épargne créé s'il n'existe pas) ou saisie Dépense / Revenu / Épargne. Sur ordi, un relevé glissé n'importe où ouvre l'import.
 - Tout est lu sur l'appareil (pdf.js chargé à la demande). Aucun relevé réel dans le dépôt : tests sur faux relevés.
 - PDF : lecteur générique par position (date, libellé, montant dans la colonne Débit ou Crédit), année déduite de la date d'arrêté, lignes de détail rattachées, contrôle par « Total des opérations » et anciens / nouveaux soldes.
 - Classement : règles apprises (clé du libellé + sens) > numéro d'un compte d'épargne > virement au nom du titulaire (question « quel compte ? ») > dictionnaire de commerçants > question.
@@ -128,6 +132,11 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 - Relevé d'un livret / PEA (reconnu par n°, intitulé « Livret A » / « PEA », ou nom du compte) : mouvements rangés dans `Account.history` (versement, retrait, intérêts, achat, vente, frais, dividende), jamais dans le budget ; solde ou liquidités recalés. Le relevé « compte espèces » PEA ne donne pas les quantités.
 - Virement à son nom dans le relevé courant : retrouvé dans l'historique d'un livret (même montant, ±3 jours) → compte deviné sans question.
 - Retrait d'épargne = type `withdrawal`. Remboursements = catégorie `remboursement`, déduits des dépenses.
+
+## Sauvegarde (`src/store/backup.ts`)
+
+- Fichier JSON, chiffré si mot de passe (PBKDF2 250 000 itérations + AES-GCM 256, dans le navigateur). Aucun serveur : le fichier part où l'utilisateur veut (Partager → iCloud, Drive, Fichiers). Mot de passe perdu = sauvegarde illisible.
+- Rappel sur l'accueil si jamais sauvegardé ou plus de 30 jours (dès 10 opérations).
 
 ## Backlog (plus tard)
 

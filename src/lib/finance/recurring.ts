@@ -1,4 +1,4 @@
-import { daysInMonth, monthOf } from './months';
+import { addMonths, daysInMonth, monthOf } from './months';
 import type { Month, Transaction } from './types';
 
 /**
@@ -6,10 +6,13 @@ import type { Month, Transaction } from './types';
  * Une récurrente est stockée une seule fois avec sa date de départ, et apparaît
  * (instance virtuelle, même jour du mois, borné à la fin du mois) dans chaque mois
  * ≥ son mois de départ.
+ * `countsNextMonth` : l'opération (ou chacune de ses instances) compte dans le mois qui suit sa date.
  */
-export function transactionsForMonth(txs: readonly Transaction[], month: Month): Transaction[] {
+export function transactionsForMonth(txs: readonly Transaction[], budgetMonth: Month): Transaction[] {
   const result: Transaction[] = [];
   for (const tx of txs) {
+    // Un salaire « du mois suivant » reçu en octobre est compté dans le budget de novembre.
+    const month = tx.countsNextMonth ? addMonths(budgetMonth, -1) : budgetMonth;
     const start = monthOf(tx.date);
     if (!tx.recurring) {
       if (start === month) result.push(tx);
