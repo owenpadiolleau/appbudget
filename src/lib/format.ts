@@ -1,0 +1,12 @@
+const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+const eurRound = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const pct = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 1 });
+
+/** 1 234,56 € */
+export const formatEUR = (n: number): string => eur.format(n);
+/** 1 235 € (sans centimes, pour les gros chiffres) */
+export const formatEURRound = (n: number): string => eurRound.format(n);
+/** +612,00 € / −38,50 € */
+export const formatSigned = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '') + eur.format(Math.abs(n));
+/** 8,4 % ; « — » si la valeur n'existe pas */
+export const formatPct = (n: number | null): string => (n === null ? '—' : pct.format(n));
