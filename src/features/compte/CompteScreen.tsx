@@ -1,8 +1,10 @@
-import { ChevronRight, Database, Download, FileUp, Palette, Upload } from 'lucide-react';
+import { ChevronRight, Database, Download, FileUp, Palette, Upload, Wand2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Segmented } from '../../components/ui/Segmented';
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../../lib/theme';
+import { findCategory } from '../../data/categories';
+import { removeRule } from '../../store/actions';
 import { backupFileName, parseBackup, serializeBackup } from '../../store/backup';
 import { useApp } from '../../store/useApp';
 import type { AppData } from '../../store/types';
@@ -22,6 +24,9 @@ export function CompteScreen({ onImport }: { onImport: () => void }) {
   const restoreInput = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<AppData | null>(null);
   const [backupMsg, setBackupMsg] = useState('');
+  const [showRules, setShowRules] = useState(false);
+  const rules = data?.rules ?? [];
+  const ruleTarget = (id: string | undefined) => data?.accounts.find((a) => a.id === id)?.name;
 
   const download = () => {
     if (!data) return;
@@ -50,6 +55,48 @@ export function CompteScreen({ onImport }: { onImport: () => void }) {
           <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
         </Card>
       </button>
+
+      {rules.length > 0 && (
+        <Card className="rise flex flex-col gap-3 p-5">
+          <h2 className="flex items-center gap-2 text-[15px] font-extrabold">
+            <Wand2 size={18} aria-hidden="true" /> Classement appris
+          </h2>
+          <p className="text-[13px] text-muted">
+            {rules.length} libellé{rules.length > 1 ? 's' : ''} retenu{rules.length > 1 ? 's' : ''} lors de tes imports. Supprime une règle si elle classe mal.
+          </p>
+          {showRules ? (
+            <ul className="flex flex-col gap-1.5">
+              {rules.map((r) => (
+                <li key={`${r.direction}|${r.key}`} className="flex items-center gap-2 rounded-2xl bg-surface-2 py-1.5 pr-1.5 pl-3.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-bold">{r.key}</span>
+                    <span className="block truncate text-[11px] text-muted">
+                      {r.direction === 'in' ? 'Reçu' : r.direction === 'out' ? 'Payé' : ''} →{' '}
+                      {r.ignore
+                        ? 'pas importé'
+                        : r.type === 'saving' || r.type === 'withdrawal'
+                          ? `Épargne · ${ruleTarget(r.targetAccountId) ?? 'compte non suivi'}`
+                          : (findCategory(r.category)?.category.label ?? r.category)}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Oublier ${r.key}`}
+                    onClick={() => apply((d) => removeRule(d, r.key, r.direction))}
+                    className="press flex size-9 shrink-0 items-center justify-center rounded-full text-muted"
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <button type="button" onClick={() => setShowRules(true)} className="press min-h-11 rounded-2xl bg-surface-2 text-[13px] font-bold">
+              Voir les règles
+            </button>
+          )}
+        </Card>
+      )}
 
       <Card className="rise flex flex-col gap-3 p-5">
         <h2 className="flex items-center gap-2 text-[15px] font-extrabold">

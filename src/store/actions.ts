@@ -119,6 +119,11 @@ export function upsertRule(data: AppData, rule: Rule): AppData {
   return { ...data, rules: [...rules, rule] };
 }
 
+/** Oublie une règle apprise. */
+export function removeRule(data: AppData, key: string, direction: Rule['direction']): AppData {
+  return { ...data, rules: (data.rules ?? []).filter((r) => r.key !== key || r.direction !== direction) };
+}
+
 /** Recale le compte courant sur le solde réel affiché par la banque. */
 export function setCheckingBalance(data: AppData, actual: number, upTo: Month): AppData {
   return { ...data, checkingStartBalance: recalibrateStartBalance(actual, data.transactions, upTo) };

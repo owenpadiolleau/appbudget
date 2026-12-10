@@ -9,6 +9,7 @@ import {
   netDeposit,
   type Account,
   type AccountOpKind,
+  type LineInvestment,
 } from '../../lib/finance';
 import { formatEUR, formatEURRound, formatSigned } from '../../lib/format';
 
@@ -24,11 +25,20 @@ const KIND: Record<AccountOpKind, { label: string; icon: typeof Coins; color: st
 };
 
 /** Activité d'un compte d'épargne lue dans ses relevés : bilan du mois, lignes investies, historique. */
-export function AccountActivity({ account, onImport }: { account: Account; onImport: () => void }) {
+export function AccountActivity({
+  account,
+  onImport,
+  onAddLine,
+}: {
+  account: Account;
+  onImport: () => void;
+  onAddLine: (line: LineInvestment) => void;
+}) {
   const months = historyByMonth(account);
   const [showAll, setShowAll] = useState(false);
   const last = months[0];
   const flows = last ? accountFlows(account, last.month) : null;
+  const known = new Set((account.holdings ?? []).map((h) => h.name.toLowerCase()));
   const lines = isPortfolio(account) ? investedByLine(account) : [];
 
   return (
@@ -67,7 +77,14 @@ export function AccountActivity({ account, onImport }: { account: Account; onImp
                     {l.buys} achat{l.buys > 1 ? 's' : ''} · dernier le {formatDay(l.lastDate)}
                   </span>
                 </span>
-                <span className="tabular text-[14px] font-extrabold">{formatEUR(l.invested)}</span>
+                <span className="flex flex-col items-end gap-0.5">
+                  <span className="tabular text-[14px] font-extrabold">{formatEUR(l.invested)}</span>
+                  {!known.has(l.name.toLowerCase()) && (
+                    <button type="button" onClick={() => onAddLine(l)} className="press text-[11px] font-bold text-accent">
+                      + Suivre sa valeur
+                    </button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

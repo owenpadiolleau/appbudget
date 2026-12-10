@@ -33,7 +33,7 @@ type Mode =
   | { kind: 'view' }
   | { kind: 'value' }
   | { kind: 'cash' }
-  | { kind: 'holding'; holding?: Holding }
+  | { kind: 'holding'; holding?: Holding; prefill?: { name: string; invested: number } }
   | { kind: 'price'; holding: Holding }
   | { kind: 'sell'; holding: Holding };
 
@@ -197,6 +197,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
             {mode.kind === 'holding' ? (
               <HoldingForm
                 holding={mode.holding}
+                prefill={mode.prefill}
                 onCancel={() => setMode({ kind: 'view' })}
                 onSubmit={(h) => {
                   apply((d) => upsertHolding(d, account.id, h));
@@ -215,7 +216,13 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
           </section>
         )}
 
-        {mode.kind === 'view' && <AccountActivity account={account} onImport={onImport} />}
+        {mode.kind === 'view' && (
+          <AccountActivity
+            account={account}
+            onImport={onImport}
+            onAddLine={(l) => setMode({ kind: 'holding', prefill: { name: l.name, invested: l.invested } })}
+          />
+        )}
       </div>
     </Sheet>
   );
@@ -255,10 +262,26 @@ function AmountForm({
   );
 }
 
-function HoldingForm({ holding, onSubmit, onCancel }: { holding?: Holding; onSubmit: (h: Holding) => void; onCancel: () => void }) {
-  const [name, setName] = useState(holding?.name ?? '');
-  const [qty, setQty] = useState(holding ? toText(holding.quantity) : '');
+function HoldingForm({
+  holding,
+  prefill,
+  onSubmit,
+  onCancel,
+}: {
+  holding?: Holding;
+  /** Ligne créée depuis un achat lu dans un relevé : le prix d'achat se déduit de la quantité. */
+  prefill?: { name: string; invested: number };
+  onSubmit: (h: Holding) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(holding?.name ?? prefill?.name ?? '');
+  const [qty, setQtyRaw] = useState(holding ? toText(holding.quantity) : '');
   const [cost, setCost] = useState(holding ? toText(holding.costPrice) : '');
+  const setQty = (v: string) => {
+    setQtyRaw(v);
+    const n = parseAmount(v);
+    if (prefill && n !== null && n > 0) setCost(toText(Math.round((prefill.invested / n) * 100) / 100));
+  };
   const [price, setPrice] = useState(holding ? toText(holding.price) : '');
   const q = parseAmount(qty);
   const c = parseAmount(cost);
@@ -275,6 +298,11 @@ function HoldingForm({ holding, onSubmit, onCancel }: { holding?: Holding; onSub
       }}
     >
       <p className="text-[15px] font-extrabold">{holding ? 'Modifier la ligne' : 'Nouvelle ligne'}</p>
+      {prefill && (
+        <p className="-mt-2 text-[12px] text-muted">
+          {formatEUR(prefill.invested)} investis d'après tes relevés. Indique le nombre de titres : le prix d'achat se calcule tout seul.
+        </p>
+      )}
       <Field label="Nom" value={name} onChange={setName} placeholder="ETF MSCI World, Bitcoin…" autoFocus maxLength={40} />
       <div className="grid grid-cols-2 gap-3">
         <Field label="Quantité" value={qty} onChange={setQty} inputMode="decimal" placeholder="10" />
