@@ -120,6 +120,8 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 ## Profils (`src/store/profiles.ts`)
 
 - Plusieurs profils sur un même appareil, chacun avec ses propres données (clé IndexedDB `app-data:<id>` ; le 1er profil garde `app-data`).
+- Premier lancement, remise à zéro complète (Compte → « Repartir de zéro ») ou données sans profils créés : parcours bienvenue → profils (prénom + avatar) → qui commence → comment démarrer.
+- À chaque ouverture de l'app avec plusieurs profils : écran « Qui est là ? » (une fois par session d'onglet).
 - Pastille du profil en haut de l'accueil et dans Compte : changer, ajouter, renommer, supprimer. Pas de synchro entre appareils (choix d'Owen) : la sauvegarde JSON sert à passer d'un appareil à l'autre.
 
 ## Import de relevés (`src/lib/import`)
