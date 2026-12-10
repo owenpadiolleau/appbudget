@@ -171,6 +171,21 @@ test('export CSV de la banque avec plusieurs comptes : importés un par un', asy
 
   await tab(page, 'Budget').click();
   await expect(page.getByText('Carrefour City Lyon', { exact: true })).toBeVisible();
+  // « Où part l'argent ? » : famille → sous-catégorie → ses opérations, puis le détail d'une opération.
+  await page.getByRole('button', { name: /^Alimentation/ }).click();
+  await page.getByRole('button', { name: /^Supermarché/ }).click();
+  const ops = page.getByRole('list', { name: 'Opérations : Supermarché' });
+  await expect(ops.getByRole('button', { name: /Carrefour City Lyon/ })).toBeVisible();
+  await ops.getByRole('button', { name: /Carrefour City Lyon/ }).click();
+  await expect(sheet(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+  // Toucher « Épargne » dans le résultat du mois filtre la liste des opérations.
+  await page.getByRole('button', { name: /^Épargne : .*voir les opérations/ }).click();
+  const filters = page.getByRole('group', { name: 'Filtrer les opérations' });
+  await expect(filters.getByRole('button', { name: 'Épargne' })).toHaveAttribute('aria-pressed', 'true');
+  await filters.getByRole('button', { name: 'Tout' }).click();
+  await expect(filters.getByRole('button', { name: 'Tout' })).toHaveAttribute('aria-pressed', 'true');
   await tab(page, 'Patrimoine').click();
   await expect(page.getByRole('button', { name: /Livret A/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /PEA/ })).toBeVisible();

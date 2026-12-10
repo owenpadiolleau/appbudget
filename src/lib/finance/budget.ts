@@ -31,6 +31,15 @@ export function budgetLevel(used: number): BudgetLevel {
   return 'over';
 }
 
+export type Flow = 'income' | 'expense' | 'saving';
+
+/** Ligne du « Résultat du mois » à laquelle une opération contribue (un remboursement vient en déduction des dépenses). */
+export function flowOf(t: Transaction): Flow {
+  if (t.type === 'saving' || t.type === 'withdrawal') return 'saving';
+  if (t.type === 'income') return t.category === REFUND_CATEGORY ? 'expense' : 'income';
+  return 'expense';
+}
+
 export function monthSummary(txs: readonly Transaction[], month: Month): MonthSummary {
   const list = transactionsForMonth(txs, month);
   const isRefund = (t: Transaction) => t.type === 'income' && t.category === REFUND_CATEGORY;
