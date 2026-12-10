@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { courantPdf, livretPdf, peaPdf, photoPng } from './fixtures';
+import { caCsv, courantPdf, livretPdf, peaPdf, photoPng } from './fixtures';
 
 const pdf = (name: string, buffer: Buffer) => ({ name, mimeType: 'application/pdf', buffer });
 const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024;
@@ -137,6 +137,43 @@ test('le + reconnaît le Livret A et le PEA et crée les comptes', async ({ page
   await expect(page.getByRole('button', { name: /Livret A/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /PEA/ })).toBeVisible();
   await expect(page.getByText('1 200 €').first()).toBeVisible();
+});
+
+test('export CSV de la banque avec plusieurs comptes : importés un par un', async ({ page }) => {
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Tout saisir à la main/ }).click();
+  await page.getByRole('button', { name: "C'est parti" }).click();
+
+  await plus(page).click();
+  await sheet(page).locator('input[type=file]').setInputFiles({ name: 'CA20261210_230400.csv', mimeType: 'text/csv', buffer: caCsv() });
+  const dlg = sheet(page);
+  await expect(dlg.getByText('Ce fichier contient 3 comptes')).toBeVisible();
+  // Accents lus correctement malgré l'encodage Latin-1.
+  await expect(dlg.getByText('Compte de Dépôt')).toBeVisible();
+
+  await dlg.getByRole('button', { name: /Livret A/ }).click();
+  await expect(dlg.getByText('Relevé reconnu : Livret')).toBeVisible();
+  await dlg.getByRole('button', { name: /Créer mon Livret A/ }).click();
+  await expect(dlg.getByText('Plus que 2 comptes à importer.')).toBeVisible();
+  await expect(dlg.getByRole('button', { name: /Livret A.*Importé/ })).toBeDisabled();
+
+  await dlg.getByRole('button', { name: /Compte espèce PEA/ }).click();
+  await expect(dlg.getByText('Relevé reconnu : PEA')).toBeVisible();
+  await dlg.getByRole('button', { name: /Créer mon PEA/ }).click();
+  await expect(dlg.getByText('Plus que 1 compte à importer.')).toBeVisible();
+
+  await dlg.getByRole('button', { name: /Compte de Dépôt/ }).click();
+  await expect(dlg.getByText('Relevé reconnu : Compte courant')).toBeVisible();
+  // Le virement vers le Livret A est reconnu grâce au compte créé juste avant : aucune question.
+  await expect(dlg.getByText(/Question 1/)).toHaveCount(0);
+  await dlg.getByRole('button', { name: /^Importer 3 opérations/ }).click();
+  await expect(dlg).toBeHidden();
+
+  await tab(page, 'Budget').click();
+  await expect(page.getByText('Carrefour City Lyon', { exact: true })).toBeVisible();
+  await tab(page, 'Patrimoine').click();
+  await expect(page.getByRole('button', { name: /Livret A/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /PEA/ })).toBeVisible();
 });
 
 test('saisie rapide : dépense puis revenu, avec annulation', async ({ page }) => {

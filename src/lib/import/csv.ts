@@ -51,31 +51,40 @@ interface Header {
   credit?: number;
 }
 
-function findHeader(rows: string[][]): Header | null {
-  for (let r = 0; r < Math.min(rows.length, 40); r++) {
-    const cells = rows[r]!.map(normalize);
-    const idx = (re: RegExp) => cells.findIndex((c) => re.test(c));
-    let date = idx(/^DATE( (OPERATION|OPE|COMPTABLE|COMPTABILISATION))?$/);
-    if (date < 0) date = idx(/^DATE/);
-    const label = cells
-      .map((c, i) => [c, i] as const)
-      .filter(([c]) => /LIBELLE|DESCRIPTION|INTITULE|OPERATION$|^NATURE|DETAIL|BENEFICIAIRE|^TIERS/.test(c) && !/^DATE/.test(c))
-      .map(([, i]) => i);
-    const amount = idx(/^MONTANT|^AMOUNT|^SOMME/);
-    const debit = idx(/^DEBIT/);
-    const credit = idx(/^CREDIT/);
-    if (date >= 0 && label.length && (amount >= 0 || (debit >= 0 && credit >= 0))) {
-      return {
-        row: r,
-        date,
-        label,
-        amount: amount >= 0 ? amount : undefined,
-        debit: debit >= 0 ? debit : undefined,
-        credit: credit >= 0 ? credit : undefined,
-      };
-    }
+function headerAt(cells: string[], r: number): Header | null {
+  const norm = cells.map(normalize);
+  const idx = (re: RegExp) => norm.findIndex((c) => re.test(c));
+  let date = idx(/^DATE( (D )?(OPERATION|OPE|COMPTABLE|COMPTABILISATION))?$/);
+  if (date < 0) date = idx(/^DATE/);
+  const label = norm
+    .map((c, i) => [c, i] as const)
+    .filter(([c]) => /LIBELLE|DESCRIPTION|INTITULE|OPERATION$|^NATURE|DETAIL|BENEFICIAIRE|^TIERS/.test(c) && !/^DATE/.test(c))
+    .map(([, i]) => i);
+  const amount = idx(/^MONTANT|^AMOUNT|^SOMME/);
+  const debit = idx(/^DEBIT/);
+  const credit = idx(/^CREDIT/);
+  if (date < 0 || !label.length || (amount < 0 && (debit < 0 || credit < 0))) return null;
+  return {
+    row: r,
+    date,
+    label,
+    amount: amount >= 0 ? amount : undefined,
+    debit: debit >= 0 ? debit : undefined,
+    credit: credit >= 0 ? credit : undefined,
+  };
+}
+
+/** Toutes les lignes de titres de colonnes : un export peut contenir plusieurs comptes à la suite. */
+function findHeaders(rows: string[][]): Header[] {
+  const out: Header[] = [];
+  for (let r = 0; r < rows.length; r++) {
+    // Une ligne de titres ne contient ni montant ni date complète.
+    const cells = rows[r]!;
+    if (cells.length < 2 || cells.some((c) => /\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d,\d{2}\b/.test(c))) continue;
+    const h = headerAt(cells, r);
+    if (h) out.push(h);
   }
-  return null;
+  return out;
 }
 
 function csvDate(raw: string): string | null {
@@ -92,35 +101,117 @@ const csvAmount = (raw: string): number | null => {
   return parseAmountText(english, false);
 };
 
-/** Lit l'export CSV d'une banque (colonnes détectées par leur titre). */
-export function parseCsvStatement(text: string): ParsedStatement {
-  const rows = parseCsvRows(text.replace(/^﻿/, ''), detectDelimiter(text));
-  const header = findHeader(rows);
-  if (!header) throw new Error('Colonnes introuvables : il faut au moins une date, un libellé et un montant.');
-  const ops: RawOp[] = [];
-  for (const row of rows.slice(header.row + 1)) {
-    const date = csvDate(row[header.date] ?? '');
-    if (!date) continue;
-    let amount: number | null = null;
-    if (header.amount !== undefined) amount = csvAmount(row[header.amount] ?? '');
-    else {
-      const d = csvAmount(row[header.debit!] ?? '');
-      const c = csvAmount(row[header.credit!] ?? '');
-      if (d) amount = -Math.abs(d);
-      else if (c) amount = Math.abs(c);
+/**
+ * Libellé sur plusieurs lignes dont la première ne dit que le type d'opération (export Crédit Agricole :
+ * « Paiement par carte⏎X9901 CARREFOUR CITY MARSE 07/12 - Carrefour City »). On le réécrit comme sur le relevé PDF
+ * (« Carte X9901 CARREFOUR CITY MARSE 07/12 ») pour reconnaître le commerçant et les opérations déjà importées.
+ */
+const OPERATION_TYPES: [RegExp, string][] = [
+  [/^(PAIEMENT PAR CARTE|PAIEMENT CARTE|CARTE)$/, 'Carte'],
+  [/^VIREMENT( EN VOTRE FAVEUR| EMIS| RECU| SEPA( EMIS| RECU)?)?$/, 'Virement'],
+  [/^PRELEVEMENT( SEPA)?$/, 'Prlv'],
+  [/^RETRAIT (AU DISTRIBUTEUR|DAB)$/, 'Ret DAB'],
+  [/^RETRAIT( D ESPECES)?$/, 'Retrait'],
+  [/^VERSEMENT( D ESPECES)?$/, 'Versement'],
+  [/^ACHAT( EN BOURSE)?$/, 'Achat'],
+  [/^VENTE( EN BOURSE)?$/, 'Vente'],
+  [/^PAIEMENT DE COUPONS?$/, 'Coupon'],
+  [/^REMISE DE CHEQUES?$/, 'Remise chèque'],
+  [/^AVOIR$/, 'Avoir'],
+];
+
+function labelFrom(parts: string[]): { label: string; details: string[] } {
+  const [first = '', second, ...others] = parts;
+  const prefix = second ? OPERATION_TYPES.find(([re]) => re.test(normalize(first)))?.[1] : undefined;
+  if (!prefix || !second) return { label: first, details: parts.slice(1) };
+  // « … 07/12 - Carrefour City » : la suite après « - » est un complément, pas le nom à reconnaître.
+  const [main = '', ...extra] = second.split(/\s+-\s+/);
+  return { label: `${prefix} ${main}`.trim(), details: [...extra, ...others] };
+}
+
+/** En-tête d'un compte dans l'export (lignes avant le tableau) : titulaire, intitulé, numéro, solde. */
+function readPreamble(rows: string[][]): Pick<ParsedStatement, 'holder' | 'accountLabel' | 'accountNumber' | 'closingBalance' | 'closingDate'> {
+  const out: ReturnType<typeof readPreamble> = {};
+  for (const row of rows) {
+    const text = row.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const holder = /^(M\.?|MME|MLLE|MLE|MR|MONSIEUR|MADAME)\s+\S.*$/i.exec(text);
+    if (holder && !/\bn°|\d{5,}/i.test(text)) out.holder = text;
+    const account = /^(.+?)\s+(?:carte\s+)?n°\s*([0-9][0-9 ]{4,})/i.exec(text);
+    if (account) {
+      out.accountLabel = account[1]!.trim();
+      out.accountNumber = account[2]!.replace(/\s/g, '');
     }
-    if (amount === null || amount === 0) continue;
-    const parts = header.label.map((i) => row[i] ?? '').join('\n').split(/\n+/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
-    ops.push({ date, label: parts[0] ?? '', details: parts.slice(1), amount });
+    const balance = /solde au (\d{1,2}[./-]\d{1,2}[./-]\d{4})\s*:?\s*([+-]?[\d\s.,]+)/i.exec(text);
+    if (balance) {
+      const value = csvAmount(balance[2]!);
+      const date = findFullDates(balance[1]!)[0];
+      if (value !== null && date) {
+        out.closingBalance = value;
+        out.closingDate = date;
+      }
+    }
   }
-  const dates = ops.map((o) => o.date).sort();
-  return {
-    ops,
-    closingDate: dates.at(-1),
-    check: {
-      status: 'unchecked',
-      message: `${ops.length} opérations lues (${sum(ops.map((o) => o.amount)) >= 0 ? 'solde positif' : 'solde négatif'} sur la période). Le fichier ne donne pas de total à vérifier.`,
-    },
-    format: 'csv',
-  };
+  return out;
+}
+
+function opFrom(row: string[], header: Header): RawOp | null {
+  const date = csvDate(row[header.date] ?? '');
+  if (!date) return null;
+  let amount: number | null = null;
+  if (header.amount !== undefined) amount = csvAmount(row[header.amount] ?? '');
+  else {
+    const d = csvAmount(row[header.debit!] ?? '');
+    const c = csvAmount(row[header.credit!] ?? '');
+    if (d) amount = -Math.abs(d);
+    else if (c) amount = Math.abs(c);
+  }
+  if (amount === null || amount === 0) return null;
+  const parts = header.label.map((i) => row[i] ?? '').join('\n').split(/\n+/).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return { date, amount, ...labelFrom(parts) };
+}
+
+/**
+ * Lit l'export CSV d'une banque (colonnes détectées par leur titre). Un export peut contenir plusieurs comptes
+ * (compte courant, Livret A, PEA…) : on renvoie un relevé par compte, dans l'ordre du fichier.
+ */
+export function parseCsvStatements(text: string): ParsedStatement[] {
+  const clean = text.replace(/^\uFEFF/, '');
+  const rows = parseCsvRows(clean, detectDelimiter(clean));
+  const headers = findHeaders(rows);
+  if (!headers.length) throw new Error('Colonnes introuvables : il faut au moins une date, un libellé et un montant.');
+  let holder: string | undefined;
+  const statements: ParsedStatement[] = [];
+  headers.forEach((header, i) => {
+    const end = headers[i + 1]?.row ?? rows.length;
+    // Les lignes d'en-tête du compte sont juste au-dessus du tableau, après les opérations du compte précédent.
+    let top = header.row;
+    const floor = i === 0 ? 0 : headers[i - 1]!.row + 1;
+    while (top > floor && !opFrom(rows[top - 1]!, header)) top--;
+    const meta = readPreamble(rows.slice(top, header.row));
+    holder = meta.holder ?? holder;
+    const ops = rows.slice(header.row + 1, end).map((r) => opFrom(r, header)).filter((o): o is RawOp => o !== null);
+    if (!ops.length) return;
+    const dates = ops.map((o) => o.date).sort();
+    const total = sum(ops.map((o) => o.amount));
+    statements.push({
+      ops,
+      ...meta,
+      holder,
+      closingDate: meta.closingDate ?? dates.at(-1),
+      check: {
+        status: 'unchecked',
+        message: `${ops.length} opérations lues (${total >= 0 ? 'solde positif' : 'solde négatif'} sur la période). Le fichier ne donne pas de total à vérifier.`,
+      },
+      format: 'csv',
+    });
+  });
+  return statements;
+}
+
+/** Premier compte d'un export CSV. */
+export function parseCsvStatement(text: string): ParsedStatement {
+  const first = parseCsvStatements(text)[0];
+  if (!first) throw new Error('Aucune opération trouvée dans ce fichier.');
+  return first;
 }

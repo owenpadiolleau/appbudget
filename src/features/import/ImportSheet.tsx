@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '../../components/ui/Sheet';
 import { accountIcon } from '../../data/accountIcons';
 import { findCategory } from '../../data/categories';
-import { formatDay, monthName } from '../../lib/dates';
+import { formatDay, monthName, shortDate } from '../../lib/dates';
 import {
   accountFlows,
   accountValue,
@@ -47,6 +47,7 @@ import { CategoryPicker } from './CategoryPicker';
 type Phase =
   | { kind: 'pick'; error?: string }
   | { kind: 'loading' }
+  | { kind: 'sections' }
   | { kind: 'which'; statement: ParsedStatement }
   | { kind: 'savings'; statement: ParsedStatement; account: Account; isNew?: boolean }
   | { kind: 'review'; statement: ParsedStatement };
@@ -60,6 +61,15 @@ interface Props {
   onClose: () => void;
   /** Applique l'import ; `month` = mois à afficher ensuite dans Budget. */
   onDone: (fn: (d: AppData) => AppData, message: string, month?: string) => void;
+  /** Applique l'import d'un compte sans fermer la fiche (fichier qui contient plusieurs comptes). */
+  onApply?: (fn: (d: AppData) => AppData, message: string) => void;
+}
+
+/** Fichier qui contient plusieurs comptes : on les importe un par un. */
+interface Multi {
+  statements: ParsedStatement[];
+  done: number[];
+  current?: number;
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -72,34 +82,70 @@ const sameNumber = (a: string | undefined, b: string | undefined) => {
 const toneVar = (tone: string) => (tone === 'income' ? 'var(--income)' : tone === 'saving' ? 'var(--saving)' : `var(--tone-${tone})`);
 
 /** Import d'un relevé : choix du fichier, questions sur les opérations inconnues, revue, ajout au budget. */
-export function ImportSheet({ data, accountId, initialFile, onClose, onDone }: Props) {
+export function ImportSheet({ data, accountId, initialFile, onClose, onDone, onApply }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: initialFile ? 'loading' : 'pick' });
   const input = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const toTop = () => scroller.current?.scrollTo({ top: 0, behavior: 'smooth' });
   const savingAccounts = data.accounts.filter(canReceiveSaving);
 
+  const [multi, setMulti] = useState<Multi | null>(null);
+
+  /** Envoie un relevé vers la bonne étape : compte courant, épargne connue, nouvelle épargne ou question. */
+  const route = (statement: ParsedStatement) => {
+    const chosen = savingAccounts.find((a) => a.id === accountId);
+    const match = matchAccount(statement, savingAccounts);
+    if (chosen) setPhase({ kind: 'savings', statement, account: chosen });
+    else if (sameNumber(data.checkingNumber, statement.accountNumber)) setPhase({ kind: 'review', statement });
+    else if (match) setPhase({ kind: 'savings', statement, account: match });
+    // Livret / PEA inconnu de l'app : on prépare directement le compte qui va avec.
+    else if (looksLikeSavingsStatement(statement)) setPhase({ kind: 'savings', statement, account: accountFromStatement(statement, crypto.randomUUID()), isNew: true });
+    else if (savingAccounts.length > 0 && statement.accountNumber && !/CHEQUE|COURANT|DEPOT/.test(normalize(statement.accountLabel ?? ''))) {
+      setPhase({ kind: 'which', statement });
+    } else setPhase({ kind: 'review', statement });
+  };
+
   const open = async (file: File) => {
     setPhase({ kind: 'loading' });
     try {
-      const statement = await readStatementFile(file);
-      if (statement.ops.length === 0) {
+      const statements = (await readStatementFile(file)).filter((s) => s.ops.length > 0);
+      if (statements.length === 0) {
         setPhase({ kind: 'pick', error: 'Aucune opération trouvée dans ce fichier.' });
         return;
       }
-      const chosen = savingAccounts.find((a) => a.id === accountId);
-      const match = matchAccount(statement, savingAccounts);
-      if (chosen) setPhase({ kind: 'savings', statement, account: chosen });
-      else if (sameNumber(data.checkingNumber, statement.accountNumber)) setPhase({ kind: 'review', statement });
-      else if (match) setPhase({ kind: 'savings', statement, account: match });
-      // Livret / PEA inconnu de l'app : on prépare directement le compte qui va avec.
-      else if (looksLikeSavingsStatement(statement)) setPhase({ kind: 'savings', statement, account: accountFromStatement(statement, crypto.randomUUID()), isNew: true });
-      else if (savingAccounts.length > 0 && statement.accountNumber && !/CHEQUE|COURANT|DEPOT/.test(normalize(statement.accountLabel ?? ''))) {
-        setPhase({ kind: 'which', statement });
-      } else setPhase({ kind: 'review', statement });
+      if (statements.length === 1) {
+        setMulti(null);
+        route(statements[0]!);
+        return;
+      }
+      setMulti({ statements, done: [] });
+      setPhase({ kind: 'sections' });
     } catch (e) {
       setPhase({ kind: 'pick', error: e instanceof Error ? e.message : 'Lecture impossible.' });
     }
+  };
+
+  /** Fin de l'import d'un relevé : s'il reste d'autres comptes dans le fichier, on revient à la liste. */
+  const finish = (fn: (d: AppData) => AppData, message: string, month?: string) => {
+    const current = multi?.current;
+    if (multi && current !== undefined && onApply) {
+      const done = [...multi.done, current];
+      if (done.length < multi.statements.length) {
+        onApply(fn, message);
+        setMulti({ ...multi, done, current: undefined });
+        setPhase({ kind: 'sections' });
+        toTop();
+        return;
+      }
+    }
+    onDone(fn, message, month);
+  };
+
+  const pickSection = (i: number) => {
+    if (!multi) return;
+    setMulti({ ...multi, current: i });
+    route(multi.statements[i]!);
+    toTop();
   };
 
   const started = useRef(false);
@@ -173,6 +219,21 @@ export function ImportSheet({ data, accountId, initialFile, onClose, onDone }: P
           </div>
         )}
 
+        {multi && phase.kind !== 'sections' && phase.kind !== 'loading' && phase.kind !== 'pick' && (
+          <button
+            type="button"
+            onClick={() => {
+              setMulti({ ...multi, current: undefined });
+              setPhase({ kind: 'sections' });
+            }}
+            className="press flex min-h-9 items-center gap-1 self-start pt-1 text-[13px] font-bold text-muted"
+          >
+            <ArrowLeft size={16} aria-hidden="true" /> Autres comptes du fichier
+          </button>
+        )}
+
+        {phase.kind === 'sections' && multi && <Sections multi={multi} onPick={pickSection} onClose={onClose} />}
+
         {phase.kind === 'which' && (
           <WhichAccount
             statement={phase.statement}
@@ -189,13 +250,71 @@ export function ImportSheet({ data, accountId, initialFile, onClose, onDone }: P
             isNew={phase.isNew ?? false}
             onBack={() => setPhase({ kind: 'review', statement: phase.statement })}
             onOther={phase.isNew ? () => setPhase({ kind: 'which', statement: phase.statement }) : undefined}
-            onConfirm={(fn, message) => onDone(fn, message)}
+            onConfirm={(fn, message) => finish(fn, message)}
           />
         )}
 
-        {phase.kind === 'review' && <Review data={data} statement={phase.statement} onDone={onDone} toTop={toTop} />}
+        {phase.kind === 'review' && <Review key={multi?.current ?? -1} data={data} statement={phase.statement} onDone={finish} toTop={toTop} />}
       </div>
     </Sheet>
+  );
+}
+
+/** Liste des comptes trouvés dans le fichier : épargne d'abord, pour que l'app reconnaisse ensuite les virements vers ces comptes. */
+function Sections({ multi, onPick, onClose }: { multi: Multi; onPick: (i: number) => void; onClose: () => void }) {
+  const order = multi.statements
+    .map((st, i) => ({ st, i, kind: statementKind(st) }))
+    .sort((a, b) => Number(a.kind === 'checking') - Number(b.kind === 'checking') || a.i - b.i);
+  const left = multi.statements.length - multi.done.length;
+  return (
+    <>
+      <div className="text-center">
+        <h2 className="text-[18px] font-extrabold">Ce fichier contient {multi.statements.length} comptes</h2>
+        <p className="mt-1 text-[13px] text-muted">
+          {left === multi.statements.length
+            ? 'Importe-les un par un. Commence par l’épargne : l’app reconnaîtra ensuite tes virements vers ces comptes.'
+            : `Plus que ${left} compte${left > 1 ? 's' : ''} à importer.`}
+        </p>
+      </div>
+      <ul className="flex flex-col gap-2.5">
+        {order.map(({ st, i, kind }) => {
+          const done = multi.done.includes(i);
+          const dates = st.ops.map((o) => o.date).sort();
+          return (
+            <li key={i}>
+              <button
+                type="button"
+                disabled={done}
+                onClick={() => onPick(i)}
+                className="press flex w-full items-center gap-3 rounded-card bg-surface-2 p-4 text-left disabled:opacity-70"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-extrabold">{st.accountLabel ?? KIND_LABEL[kind]}</span>
+                  <span className="block text-[12px] text-muted">
+                    {KIND_LABEL[kind]}
+                    {st.accountNumber ? ` · n° ••••${digits(st.accountNumber).slice(-4)}` : ''} · {st.ops.length} opérations
+                  </span>
+                  <span className="block text-[12px] text-muted">
+                    du {shortDate(dates[0]!)} au {shortDate(dates.at(-1)!)}
+                    {st.closingBalance !== undefined ? ` · solde ${formatEUR(st.closingBalance)}` : ''}
+                  </span>
+                </span>
+                {done ? (
+                  <span className="flex shrink-0 items-center gap-1 text-[12px] font-bold text-income">
+                    <Check size={16} aria-hidden="true" /> Importé
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-[13px] font-bold text-accent">Importer</span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" onClick={onClose} className="press min-h-11 text-[13px] font-bold text-muted">
+        {multi.done.length ? 'Terminer' : 'Annuler'}
+      </button>
+    </>
   );
 }
 

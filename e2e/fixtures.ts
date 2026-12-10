@@ -118,3 +118,42 @@ export function photoPng(size = 8): Buffer {
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
+
+/**
+ * Faux export CSV « toutes mes opérations » du Crédit Agricole : trois comptes à la suite, encodé en Latin-1,
+ * libellés sur plusieurs lignes, colonnes Débit / Crédit. Aucune donnée réelle.
+ */
+export function caCsv(): Buffer {
+  const q = (s: string) => `"${s}\n\n\n"`;
+  const section = (title: string, balance: string, rows: string[]) => [
+    title,
+    `Solde au 10/12/2026 ${balance} `,
+    '',
+    'Liste des opérations du compte entre le 01/01/2026 et le 10/12/2026;',
+    '',
+    "Date d'opération;Libellé;Débit euros;Crédit euros;",
+    ...rows,
+    '',
+    '',
+  ];
+  const lines = [
+    'Téléchargement du 10/12/2026;',
+    '',
+    '',
+    'M.       DUPONT JEAN',
+    ...section('Compte de Dépôt carte n° 12345678901;', '1 088,89', [
+      `09/12/2026;${q('Paiement par carte\nX1234 CARREFOUR CITY LYON  08/12 - Carrefour City')};42,10;;`,
+      `05/11/2026;${q('Prélèvement\nNETFLIX.COM - Abonnement')};13,49;;`,
+      `04/11/2026;${q('Virement émis\n98765432100')};300,00;;`,
+    ]),
+    ...section('Livret A carte n° 98765432100', '1 300,00', [
+      `04/11/2026;${q('Virement en votre faveur\nDE M.       DUPONT JEAN')};;300,00;`,
+      `02/01/2026;${q('Virement en votre faveur\nDE M.       DUPONT JEAN')};;1 000,00;`,
+    ]),
+    ...section('Compte espèce PEA carte n° 55544433322', '2,20', [
+      `04/12/2026;${q('Achat en bourse\nVINCI')};110,48;;`,
+      `02/12/2026;${q("Versement d'espèces\n55544433322")};;112,68;`,
+    ]),
+  ];
+  return Buffer.from(lines.join('\r\n'), 'latin1');
+}
