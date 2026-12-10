@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronDown, CircleDashed, FileUp, Lock, ShieldCheck } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '../../components/ui/Sheet';
 import { accountIcon } from '../../data/accountIcons';
 import { findCategory } from '../../data/categories';
@@ -25,10 +25,12 @@ import {
   holderTokens,
   looksLikeSavingsStatement,
   matchAccount,
+  accountFromStatement,
+  statementKind,
+  type StatementKind,
   normalize,
   planImport,
   planSavingsImport,
-  suggestedAccountName,
   questionsFor,
   readStatementFile,
   ruleFrom,
@@ -53,6 +55,8 @@ interface Props {
   data: AppData;
   /** Import lancé depuis la fiche d'un compte d'épargne. */
   accountId?: string;
+  /** Fichier déjà choisi (déposé sur le bouton +) : lu dès l'ouverture. */
+  initialFile?: File;
   onClose: () => void;
   /** Applique l'import ; `month` = mois à afficher ensuite dans Budget. */
   onDone: (fn: (d: AppData) => AppData, message: string, month?: string) => void;
@@ -68,8 +72,8 @@ const sameNumber = (a: string | undefined, b: string | undefined) => {
 const toneVar = (tone: string) => (tone === 'income' ? 'var(--income)' : tone === 'saving' ? 'var(--saving)' : `var(--tone-${tone})`);
 
 /** Import d'un relevé : choix du fichier, questions sur les opérations inconnues, revue, ajout au budget. */
-export function ImportSheet({ data, accountId, onClose, onDone }: Props) {
-  const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
+export function ImportSheet({ data, accountId, initialFile, onClose, onDone }: Props) {
+  const [phase, setPhase] = useState<Phase>({ kind: initialFile ? 'loading' : 'pick' });
   const input = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const toTop = () => scroller.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -88,7 +92,8 @@ export function ImportSheet({ data, accountId, onClose, onDone }: Props) {
       if (chosen) setPhase({ kind: 'savings', statement, account: chosen });
       else if (sameNumber(data.checkingNumber, statement.accountNumber)) setPhase({ kind: 'review', statement });
       else if (match) setPhase({ kind: 'savings', statement, account: match });
-      else if (looksLikeSavingsStatement(statement)) setPhase({ kind: 'which', statement });
+      // Livret / PEA inconnu de l'app : on prépare directement le compte qui va avec.
+      else if (looksLikeSavingsStatement(statement)) setPhase({ kind: 'savings', statement, account: accountFromStatement(statement, crypto.randomUUID()), isNew: true });
       else if (savingAccounts.length > 0 && statement.accountNumber && !/CHEQUE|COURANT|DEPOT/.test(normalize(statement.accountLabel ?? ''))) {
         setPhase({ kind: 'which', statement });
       } else setPhase({ kind: 'review', statement });
@@ -96,6 +101,14 @@ export function ImportSheet({ data, accountId, onClose, onDone }: Props) {
       setPhase({ kind: 'pick', error: e instanceof Error ? e.message : 'Lecture impossible.' });
     }
   };
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (!initialFile || started.current) return;
+    started.current = true;
+    void open(initialFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFile]);
 
   return (
     <Sheet label="Importer un relevé" onClose={onClose}>
@@ -175,6 +188,7 @@ export function ImportSheet({ data, accountId, onClose, onDone }: Props) {
             account={phase.account}
             isNew={phase.isNew ?? false}
             onBack={() => setPhase({ kind: 'review', statement: phase.statement })}
+            onOther={phase.isNew ? () => setPhase({ kind: 'which', statement: phase.statement }) : undefined}
             onConfirm={(fn, message) => onDone(fn, message)}
           />
         )}
@@ -197,19 +211,10 @@ function WhichAccount({
   onAccount: (a: Account, isNew?: boolean) => void;
 }) {
   const savings = looksLikeSavingsStatement(statement);
-  const name = suggestedAccountName(statement);
+  const fresh = useMemo(() => accountFromStatement(statement, crypto.randomUUID()), [statement]);
+  const name = fresh.name;
   const create = () => {
-    const portfolio = /\bPEA\b|TITRES/i.test(statement.accountLabel ?? '');
-    const account: Account = {
-      id: crypto.randomUUID(),
-      name,
-      icon: portfolio ? 'trending-up' : 'piggy-bank',
-      kind: portfolio ? 'invest' : 'precaution',
-      owner: 'me',
-      number: digits(statement.accountNumber) || undefined,
-      ...(portfolio ? { cash: 0, holdings: [] } : { value: 0 }),
-    };
-    onAccount(account, true);
+    onAccount(fresh, true);
   };
   return (
     <>
@@ -257,12 +262,14 @@ function SavingsStatement({
   account,
   isNew,
   onBack,
+  onOther,
   onConfirm,
 }: {
   statement: ParsedStatement;
   account: Account;
   isNew: boolean;
   onBack: () => void;
+  onOther?: () => void;
   onConfirm: (fn: (d: AppData) => AppData, message: string) => void;
 }) {
   const portfolio = isPortfolio(account);
@@ -294,6 +301,7 @@ function SavingsStatement({
         <span className="flex size-14 items-center justify-center rounded-full bg-surface-2 text-saving">
           <Icon size={26} aria-hidden="true" />
         </span>
+        <KindChip kind={statementKind(statement)} />
         <h2 className="text-[18px] font-extrabold">Relevé de ton {account.name}</h2>
         <p className="text-[13px] text-muted">Rangé dans ton {account.name}, en dehors du budget : tes virements sont déjà comptés côté compte courant.</p>
       </div>
@@ -340,9 +348,16 @@ function SavingsStatement({
         {plan.ops.length > 0 ? ` (${plan.ops.length})` : ''}
       </button>
       {portfolio && <p className="text-center text-[12px] text-muted">Le relevé espèces ne donne pas le nombre de titres : ajoute-les dans tes lignes pour suivre leur valeur.</p>}
-      <button type="button" onClick={onBack} className="press min-h-11 text-[13px] font-bold text-muted">
-        Non, c'est mon compte courant
-      </button>
+      <div className="flex justify-center gap-4">
+        {onOther && (
+          <button type="button" onClick={onOther} className="press min-h-11 text-[13px] font-bold text-muted">
+            C'est un autre compte
+          </button>
+        )}
+        <button type="button" onClick={onBack} className="press min-h-11 text-[13px] font-bold text-muted">
+          C'est mon compte courant
+        </button>
+      </div>
     </>
   );
 }
@@ -572,6 +587,11 @@ function Review({
 
   return (
     <>
+      {statementKind(statement) === 'checking' && (
+        <div className="flex justify-center">
+          <KindChip kind="checking" />
+        </div>
+      )}
       <h2 className="text-center text-[18px] font-extrabold">Vérifie avant d'importer</h2>
       <CheckBanner statement={statement} />
 
@@ -761,5 +781,21 @@ function CategoryGroup({
         </ul>
       )}
     </div>
+  );
+}
+
+const KIND_LABEL: Record<StatementKind, string> = {
+  pea: 'PEA',
+  livret: 'Livret',
+  savings: 'Compte épargne',
+  checking: 'Compte courant',
+};
+
+/** Pastille « Relevé reconnu : … ». */
+function KindChip({ kind }: { kind: StatementKind }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-[12px] font-bold text-income">
+      <Check size={14} aria-hidden="true" /> Relevé reconnu : {KIND_LABEL[kind]}
+    </span>
   );
 }

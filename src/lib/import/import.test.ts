@@ -5,6 +5,8 @@ import {
   categorize,
   classifySavingsOp,
   looksLikeSavingsStatement,
+  statementKind,
+  accountFromStatement,
   matchAccount,
   planSavingsImport,
   suggestedAccountName,
@@ -212,6 +214,13 @@ describe('relevés d’épargne', () => {
     expect(matchAccount(livretSt, [livret])?.id).toBe('livret');
     expect(matchAccount({ ...livretSt, accountNumber: undefined }, [livret])?.id).toBe('livret');
     expect(suggestedAccountName(livretSt)).toBe('Livret A');
+  });
+  it('dit quel type de relevé c’est et crée le compte qui va avec', () => {
+    expect(statementKind(livretSt)).toBe('livret');
+    expect(statementKind({ ...livretSt, accountLabel: 'PEA' })).toBe('pea');
+    expect(statementKind(parseStatementLines(fakePdf))).toBe('checking');
+    expect(accountFromStatement(livretSt, 'x')).toMatchObject({ id: 'x', name: 'Livret A', kind: 'precaution', value: 0, number: '55555555555' });
+    expect(accountFromStatement({ ...livretSt, accountLabel: 'PEA' }, 'y')).toMatchObject({ name: 'PEA', kind: 'invest', cash: 0, holdings: [] });
   });
   it('classe les mouvements et ne les ajoute qu’une fois', () => {
     const plan = planSavingsImport(livretSt, livret);

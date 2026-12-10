@@ -13,8 +13,9 @@ import { AccountFormSheet } from './features/patrimoine/AccountFormSheet';
 import { CheckingSheet } from './features/patrimoine/CheckingSheet';
 import { PatrimoineScreen } from './features/patrimoine/PatrimoineScreen';
 import { QuickEntrySheet } from './features/saisie/QuickEntrySheet';
+import { AddMenuSheet } from './features/ajout/AddMenuSheet';
 import { applyTheme, watchSystemTheme } from './lib/theme';
-import { checkingBalance, currentMonth, type Transaction } from './lib/finance';
+import { checkingBalance, currentMonth, type Transaction, type TxType } from './lib/finance';
 import { addAccount, findStored, removeAccount, replaceAccount, setCheckingBalance } from './store/actions';
 import { useApp } from './store/useApp';
 
@@ -27,13 +28,14 @@ const SAVED_LABEL = {
 
 /** Feuille ouverte : saisie, détail d'une opération (instance affichée) ou modification (opération stockée). */
 type Panel =
-  | { kind: 'add' }
+  | { kind: 'menu' }
+  | { kind: 'add'; mode?: TxType }
   | { kind: 'detail'; tx: Transaction }
   | { kind: 'edit'; tx: Transaction }
   | { kind: 'account'; id: string }
   | { kind: 'accountForm'; id?: string }
   | { kind: 'checking' }
-  | { kind: 'import'; accountId?: string }
+  | { kind: 'import'; accountId?: string; file?: File }
   | { kind: 'profiles' }
   | null;
 
@@ -68,6 +70,28 @@ export function App() {
     // Le mois choisi par l'import ne sert qu'une fois.
     if (tab !== 'budget') setBudgetMonth(undefined);
   }, [tab]);
+
+  // Sur ordi : un relevé glissé n'importe où dans l'app ouvre l'import.
+  const ready = Boolean(data);
+  useEffect(() => {
+    if (!ready) return;
+    const hasFile = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+    const onOver = (e: DragEvent) => {
+      if (hasFile(e)) e.preventDefault();
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFile(e) || e.defaultPrevented) return;
+      e.preventDefault();
+      const file = e.dataTransfer?.files[0];
+      if (file) setPanel({ kind: 'import', file });
+    };
+    window.addEventListener('dragover', onOver);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragover', onOver);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [ready]);
 
   const close = useCallback(() => setPanel(null), []);
   const openAdd = useCallback(() => setPanel({ kind: 'add' }), []);
@@ -124,9 +148,16 @@ export function App() {
 
       {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
 
-      <BottomNav tab={tab} onTab={setTab} onAdd={openAdd} />
+      <BottomNav tab={tab} onTab={setTab} onAdd={() => setPanel({ kind: 'menu' })} />
 
-      {panel?.kind === 'add' && <QuickEntrySheet onClose={close} onSaved={onSaved} />}
+      {panel?.kind === 'menu' && (
+        <AddMenuSheet
+          onClose={close}
+          onEntry={(mode) => setPanel({ kind: 'add', mode })}
+          onFile={(file) => setPanel({ kind: 'import', file })}
+        />
+      )}
+      {panel?.kind === 'add' && <QuickEntrySheet initialMode={panel.mode} onClose={close} onSaved={onSaved} />}
       {panel?.kind === 'edit' && <QuickEntrySheet key={panel.tx.id} editing={panel.tx} onClose={close} onSaved={onSaved} />}
       {panel?.kind === 'detail' && (
         <TxDetailSheet
@@ -177,6 +208,7 @@ export function App() {
         <ImportSheet
           data={data}
           accountId={panel.accountId}
+          initialFile={panel.file}
           onClose={close}
           onDone={(fn, message, month) => {
             const before = data;

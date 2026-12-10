@@ -124,6 +124,7 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 
 ## Import de relevés (`src/lib/import`)
 
+- Bouton + : menu « Déposer un relevé » (type reconnu seul : compte courant, livret, PEA ; compte d'épargne créé s'il n'existe pas) ou saisie Dépense / Revenu / Épargne. Sur ordi, un relevé glissé n'importe où ouvre l'import.
 - Tout est lu sur l'appareil (pdf.js chargé à la demande). Aucun relevé réel dans le dépôt : tests sur faux relevés.
 - PDF : lecteur générique par position (date, libellé, montant dans la colonne Débit ou Crédit), année déduite de la date d'arrêté, lignes de détail rattachées, contrôle par « Total des opérations » et anciens / nouveaux soldes.
 - Classement : règles apprises (clé du libellé + sens) > numéro d'un compte d'épargne > virement au nom du titulaire (question « quel compte ? ») > dictionnaire de commerçants > question.

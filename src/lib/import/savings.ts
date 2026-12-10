@@ -36,6 +36,31 @@ export function suggestedAccountName(st: ParsedStatement): string {
   return st.accountLabel ?? 'Épargne';
 }
 
+/** Type de relevé reconnu, pour l'annoncer à l'utilisateur. */
+export type StatementKind = 'pea' | 'livret' | 'savings' | 'checking';
+export function statementKind(st: ParsedStatement): StatementKind {
+  const label = normalize(st.accountLabel ?? '');
+  if (/\bPEA\b|TITRES/.test(label)) return 'pea';
+  if (/LIVRET|\bLDD|\bLEP\b/.test(label)) return 'livret';
+  if (looksLikeSavingsStatement(st)) return 'savings';
+  return 'checking';
+}
+
+/** Compte d'épargne à créer depuis un relevé inconnu de l'app. */
+export function accountFromStatement(st: ParsedStatement, id: string): Account {
+  const portfolio = statementKind(st) === 'pea';
+  const number = (st.accountNumber ?? '').replace(/\D/g, '');
+  return {
+    id,
+    name: suggestedAccountName(st),
+    icon: portfolio ? 'trending-up' : 'piggy-bank',
+    kind: portfolio ? 'invest' : 'precaution',
+    owner: 'me',
+    ...(number ? { number } : {}),
+    ...(portfolio ? { cash: 0, holdings: [] } : { value: 0 }),
+  };
+}
+
 /** Nature d'un mouvement et libellé lisible (« Achat Vinci » → buy, « Vinci »). */
 export function classifySavingsOp(op: RawOp): { kind: AccountOpKind; label: string } {
   const n = normalize(op.label);

@@ -194,7 +194,7 @@ export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx, onOpenBudget,
       {empty ? (
         <Card className="rise flex flex-col items-center gap-2 p-6 text-center">
           <p className="text-[15px] font-bold">Rien en {monthName(month)} pour l'instant</p>
-          <p className="text-[13px] text-muted">Ajoute une dépense, ou importe ton relevé depuis l'onglet Compte.</p>
+          <p className="text-[13px] text-muted">Touche le + pour ajouter une dépense ou déposer ton relevé.</p>
           <div className="mt-1 flex gap-2">
             <button type="button" onClick={onAdd} className="press min-h-10 rounded-full bg-accent px-4 text-[13px] font-bold text-white">
               Ajouter
