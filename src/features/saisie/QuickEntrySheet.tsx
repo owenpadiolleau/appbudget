@@ -1,7 +1,8 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Delete, PenLine, Repeat } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { accountIcon } from '../../data/accountIcons';
 import { EXPENSE_FAMILIES, INCOME_CATEGORIES, findCategory, type Category } from '../../data/categories';
+import { Sheet } from '../../components/ui/Sheet';
 import { Tile } from '../../components/ui/Tile';
 import { accountValue, canReceiveSaving, recentCategories, type Transaction, type TxType } from '../../lib/finance';
 import { formatEURRound } from '../../lib/format';
@@ -10,7 +11,9 @@ import { useApp } from '../../store/useApp';
 
 interface Props {
   onClose: () => void;
-  onSaved: (tx: Transaction) => void;
+  onSaved: (tx: Transaction, previous?: Transaction) => void;
+  /** Opération stockée à modifier (absente = nouvelle saisie). */
+  editing?: Transaction;
 }
 
 const MODES: { id: TxType; label: string; color: string }[] = [
@@ -27,21 +30,30 @@ const isoLocal = (d: Date) =>
 const toneColor = (tone: string) => `var(--tone-${tone})`;
 
 /** Feuille de saisie rapide : montant au clavier intégré, puis un toucher sur une catégorie. */
-export function QuickEntrySheet({ onClose, onSaved }: Props) {
+export function QuickEntrySheet({ onClose, onSaved, editing }: Props) {
   const data = useApp((s) => s.data);
   const add = useApp((s) => s.add);
+  const update = useApp((s) => s.update);
 
   const today = isoLocal(new Date());
   const yesterday = isoLocal(new Date(Date.now() - 86_400_000));
 
-  const [mode, setMode] = useState<TxType>('expense');
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(today);
-  const [recurring, setRecurring] = useState(false);
-  const [note, setNote] = useState('');
-  const [noteOpen, setNoteOpen] = useState(false);
+  const [mode, setMode] = useState<TxType>(editing?.type ?? 'expense');
+  const [amount, setAmount] = useState(editing ? String(editing.amount).replace('.', ',') : '');
+  const [date, setDate] = useState(editing?.date ?? today);
+  const [recurring, setRecurring] = useState(editing?.recurring ?? false);
+  const [note, setNote] = useState(editing?.note ?? '');
+  const [noteOpen, setNoteOpen] = useState(Boolean(editing?.note));
   const [showAll, setShowAll] = useState(false);
   const [shake, setShake] = useState(0);
+  // En modification, la première touche remplace le montant au lieu de le compléter.
+  const [touched, setTouched] = useState(!editing);
+  const press = (k: Key) => {
+    setTouched(true);
+    setAmount((a) => pressKey(touched || k === 'back' ? a : '', k));
+  };
+  const pressRef = useRef(press);
+  pressRef.current = press;
 
   const value = keypadValue(amount);
   const modeColor = MODES.find((m) => m.id === mode)?.color ?? 'var(--ink)';
@@ -50,22 +62,12 @@ export function QuickEntrySheet({ onClose, onSaved }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
-      if (e.key === 'Escape') onClose();
-      else if (/^[0-9]$/.test(e.key)) setAmount((a) => pressKey(a, e.key as Key));
-      else if (e.key === ',' || e.key === '.') setAmount((a) => pressKey(a, ','));
-      else if (e.key === 'Backspace') setAmount((a) => pressKey(a, 'back'));
+      if (/^[0-9]$/.test(e.key)) pressRef.current(e.key as Key);
+      else if (e.key === ',' || e.key === '.') pressRef.current(',');
+      else if (e.key === 'Backspace') pressRef.current('back');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  // Bloque le défilement de la page derrière la feuille.
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
   }, []);
 
   if (!data) return null;
@@ -76,7 +78,7 @@ export function QuickEntrySheet({ onClose, onSaved }: Props) {
       return;
     }
     const tx: Transaction = {
-      id: crypto.randomUUID(),
+      id: editing?.id ?? crypto.randomUUID(),
       type: mode,
       name,
       category,
@@ -86,8 +88,19 @@ export function QuickEntrySheet({ onClose, onSaved }: Props) {
       ...(targetAccountId ? { targetAccountId } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
     };
-    add(tx);
-    onSaved(tx);
+    if (editing) update(editing.id, tx);
+    else add(tx);
+    onSaved(tx, editing);
+  };
+
+  /** En modification : garder la catégorie (ou le compte) actuelle. */
+  const saveSameCategory = () => {
+    if (!editing) return;
+    if (mode !== editing.type) {
+      setShake((n) => n + 1);
+      return;
+    }
+    save(editing.category, editing.name, editing.targetAccountId);
   };
 
   const pickCategory = (c: Category) => save(c.id, c.label);
@@ -108,14 +121,7 @@ export function QuickEntrySheet({ onClose, onSaved }: Props) {
   const otherDate = date !== today && date !== yesterday;
 
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Ajouter une opération">
-      <button type="button" aria-label="Fermer" onClick={onClose} className="fade-in absolute inset-0 bg-[#0E1A2B]/40" />
-      <div
-        className="sheet-up absolute inset-x-0 bottom-0 mx-auto flex max-h-[94dvh] max-w-md flex-col gap-2.5 rounded-t-[32px] bg-surface px-5 pt-2.5"
-        style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
-      >
-        <div className="h-[5px] w-10 self-center rounded-full bg-line" />
-
+    <Sheet label={editing ? "Modifier l’opération" : "Ajouter une opération"} onClose={onClose}>
         <div className="flex justify-center gap-2">
           {MODES.map((m) => (
             <button
@@ -190,7 +196,7 @@ export function QuickEntrySheet({ onClose, onSaved }: Props) {
 
         <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
           <p className="pb-2 text-[12px] font-bold text-muted">
-            {value > 0 ? 'Touche une catégorie pour enregistrer' : 'Tape le montant, puis touche une catégorie'}
+            {editing ? 'Ou touche une autre catégorie' : value > 0 ? 'Touche une catégorie pour enregistrer' : 'Tape le montant, puis touche une catégorie'}
           </p>
 
           {mode === 'expense' && !showAll && (
@@ -257,13 +263,23 @@ export function QuickEntrySheet({ onClose, onSaved }: Props) {
             ))}
         </div>
 
+        {editing && !showAll && (
+          <button
+            type="button"
+            onClick={saveSameCategory}
+            className="press min-h-12 shrink-0 rounded-2xl bg-accent text-[15px] font-bold text-white"
+          >
+            Enregistrer
+          </button>
+        )}
+
         {!showAll && (
           <div className="grid grid-cols-3 gap-2">
             {KEYS.map((k) => (
               <button
                 key={k}
                 type="button"
-                onClick={() => setAmount((a) => pressKey(a, k))}
+                onClick={() => press(k)}
                 aria-label={k === 'back' ? 'Effacer' : k === ',' ? 'Virgule' : k}
                 className="press flex h-12 items-center justify-center rounded-2xl bg-surface-2 text-[22px] font-bold"
               >
@@ -272,7 +288,6 @@ export function QuickEntrySheet({ onClose, onSaved }: Props) {
             ))}
           </div>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }

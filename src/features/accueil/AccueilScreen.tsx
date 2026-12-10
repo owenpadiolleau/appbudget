@@ -3,7 +3,7 @@ import { Card } from '../../components/ui/Card';
 import { Ring } from '../../components/ui/Ring';
 import { TxRow } from '../../components/ui/TxRow';
 import { formatMonth } from '../../lib/dates';
-import { checkingBalance, currentMonth, monthSummary, netWorth, transactionsForMonth } from '../../lib/finance';
+import { checkingBalance, currentMonth, monthSummary, netWorth, transactionsForMonth, type Transaction } from '../../lib/finance';
 import type { AppData } from '../../store/types';
 import { formatEURRound, formatPct, formatSigned } from '../../lib/format';
 import type { Tab } from '../../components/BottomNav';
@@ -12,11 +12,12 @@ interface Props {
   data: AppData;
   onNavigate: (t: Tab) => void;
   onAdd: () => void;
+  onOpenTx: (tx: Transaction) => void;
 }
 
 const LEVEL_COLOR = { ok: 'var(--accent)', warn: 'var(--warn)', over: 'var(--danger)' } as const;
 
-export function AccueilScreen({ data, onNavigate, onAdd }: Props) {
+export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx }: Props) {
   const { transactions, accounts, checkingStartBalance } = data;
   const month = currentMonth();
   const s = monthSummary(transactions, month);
@@ -119,7 +120,7 @@ export function AccueilScreen({ data, onNavigate, onAdd }: Props) {
         {recent.length > 0 ? (
           <ul>
             {recent.map((t) => (
-              <TxRow key={t.id} tx={t} />
+              <TxRow key={t.id} tx={t} onClick={onOpenTx} />
             ))}
           </ul>
         ) : (

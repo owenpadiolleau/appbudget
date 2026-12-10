@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { accountValue, type Transaction } from '../lib/finance';
-import { addTransaction, removeTransaction } from './actions';
+import { addTransaction, findStored, removeTransaction, updateTransaction } from './actions';
 import { emptyData, type AppData } from './types';
 
 const base: AppData = {
@@ -36,5 +36,27 @@ describe('ajout et suppression d’opérations', () => {
     const rent: Transaction = { id: 'r', type: 'expense', name: 'Loyer', category: 'loyer', amount: 800, date: '2026-01-03', recurring: true };
     const data = addTransaction(base, rent);
     expect(removeTransaction(data, 'r@2026-05').transactions).toHaveLength(0);
+  });
+});
+
+describe('modification d’opérations', () => {
+  it('changer le montant d’un virement réajuste le compte', () => {
+    const data = addTransaction(base, saving('la', 200));
+    const edited = updateTransaction(data, 's1', { ...saving('la', 350) });
+    expect(edited.transactions).toHaveLength(1);
+    expect(accountValue(edited.accounts[0]!)).toBe(1350);
+  });
+  it('changer le compte cible déplace l’argent', () => {
+    const data = addTransaction(base, saving('la', 200));
+    const edited = updateTransaction(data, 's1', saving('pea', 200));
+    expect(accountValue(edited.accounts[0]!)).toBe(1000);
+    expect(edited.accounts[1]?.cash).toBe(210);
+  });
+  it('modifier une instance virtuelle modifie la récurrente d’origine', () => {
+    const rent: Transaction = { id: 'r', type: 'expense', name: 'Loyer', category: 'loyer', amount: 800, date: '2026-01-03', recurring: true };
+    const data = addTransaction(base, rent);
+    expect(findStored(data, 'r@2026-05')?.date).toBe('2026-01-03');
+    const edited = updateTransaction(data, 'r@2026-05', { ...rent, amount: 850 });
+    expect(edited.transactions).toEqual([{ ...rent, amount: 850 }]);
   });
 });
