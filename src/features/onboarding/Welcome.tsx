@@ -134,7 +134,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
                 onClick={() => setPeople((all) => [...all, { name: '', look: { emoji: PROFILE_EMOJIS[all.length % PROFILE_EMOJIS.length]! } }])}
                 className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line text-[14px] font-bold text-muted"
               >
-                <Plus size={18} aria-hidden="true" /> Ajouter quelqu'un (ta copine, ton coloc…)
+                <Plus size={18} aria-hidden="true" /> Ajouter quelqu'un (conjoint, coloc, enfant…)
               </button>
             )}
           </div>

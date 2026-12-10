@@ -8,6 +8,7 @@ import {
   removeProfile as removeProfileFrom,
   renameProfile as renameProfileIn,
   setupProfiles as setupProfilesIn,
+  setProfileLock as setProfileLockIn,
   updateProfile as updateProfileIn,
   switchProfile as switchProfileIn,
   type ProfileIndex,
@@ -15,11 +16,28 @@ import {
   PROFILE_EMOJIS,
 } from './profiles';
 import type { BackupContent } from './backup';
+import type { ProfileLock } from '../lib/lock';
 import { indexedDbRepository } from './repository';
 import { emptyData, type AppData } from './types';
 
 const repo = indexedDbRepository();
 const PICKED_KEY = 'profile-picked';
+const UNLOCKED_KEY = 'profiles-unlocked';
+const readUnlocked = (): string[] => {
+  try {
+    const raw: unknown = JSON.parse(sessionStorage.getItem(UNLOCKED_KEY) ?? '[]');
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+const writeUnlocked = (ids: string[]) => {
+  try {
+    sessionStorage.setItem(UNLOCKED_KEY, JSON.stringify(ids));
+  } catch {
+    // navigation privée
+  }
+};
 const readPicked = () => {
   try {
     return sessionStorage.getItem(PICKED_KEY) === '1';
@@ -35,6 +53,14 @@ interface AppState {
   profiles: ProfileIndex;
   /** Profil choisi depuis l'ouverture de l'app (écran « Qui est là ? » sinon, s'il y a plusieurs profils). */
   picked: boolean;
+  /** Profils déverrouillés depuis l'ouverture de l'app (code ou biométrie). */
+  unlocked: string[];
+  unlock: (id: string) => void;
+  /** Reverrouille tout (app laissée en arrière-plan). */
+  relock: () => void;
+  setLock: (id: string, lock: ProfileLock | undefined) => void;
+  /** Revient à l'écran « Qui est là ? ». */
+  unpick: () => void;
   /** Ouvre le profil choisi sur l'écran « Qui est là ? ». */
   pickProfile: (id: string) => Promise<void>;
   hydrate: () => Promise<void>;
@@ -97,6 +123,29 @@ export const useApp = create<AppState>((setState, getState) => {
     data: undefined,
     profiles: defaultIndex(),
     picked: readPicked(),
+    unlocked: readUnlocked(),
+    unpick: () => {
+      setState({ picked: false });
+      try {
+        sessionStorage.removeItem(PICKED_KEY);
+      } catch {
+        // navigation privée
+      }
+    },
+    unlock: (id) => {
+      const next = [...new Set([...getState().unlocked, id])];
+      setState({ unlocked: next });
+      writeUnlocked(next);
+    },
+    relock: () => {
+      setState({ unlocked: [] });
+      writeUnlocked([]);
+    },
+    setLock: (id, lock) => {
+      saveIndex(setProfileLockIn(getState().profiles, id, lock));
+      // Celui qui vient de poser son code est déjà devant l'app.
+      if (lock) getState().unlock(id);
+    },
     pickProfile: async (id) => {
       if (id !== getState().profiles.activeId) await getState().switchProfile(id);
       else markPicked();

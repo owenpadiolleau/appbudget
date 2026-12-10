@@ -214,3 +214,39 @@ test('mise en page adaptée à l’écran', async ({ page }) => {
     expect(Math.round(box!.y + box!.height)).toBe(vp.height);
   }
 });
+
+test('verrouillage : code à l’ouverture, puis empreinte / Face ID', async ({ page, context }) => {
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
+  await tab(page, 'Compte').click();
+  await page.getByRole('button', { name: 'Activer un code' }).click();
+  await page.getByLabel('Code', { exact: true }).fill('2580');
+  await page.getByLabel('Confirme le code').fill('2580');
+  await page.getByRole('button', { name: 'Enregistrer le code' }).click();
+  await expect(page.getByText(/Code activé/)).toBeVisible();
+
+  // Rouvrir l'app : le code est demandé.
+  const again = await context.newPage();
+  await again.goto('./');
+  await expect(again.getByText("Entre ton code pour ouvrir l'app")).toBeVisible();
+  for (const k of '1111') await again.getByRole('button', { name: k, exact: true }).click();
+  await expect(again.getByText('Code incorrect')).toBeVisible();
+  for (const k of '2580') await again.getByRole('button', { name: k, exact: true }).click();
+  await expect(tab(again, 'Budget')).toBeVisible();
+
+  // Biométrie : authentificateur virtuel de Chromium (comme Face ID / Windows Hello).
+  const cdp = await context.newCDPSession(again);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasUserVerification: true, isUserVerified: true, hasResidentKey: true, automaticPresenceSimulation: true },
+  });
+  await tab(again, 'Compte').click();
+  await again.getByRole('checkbox', { name: /Déverrouiller avec/ }).click();
+  await expect(again.getByRole('checkbox', { name: /Déverrouiller avec/ })).toBeChecked();
+  // Retour dans l'app plus tard : Face ID / empreinte suffit.
+  await again.evaluate(() => sessionStorage.removeItem('profiles-unlocked'));
+  await again.reload();
+  // La biométrie est proposée dès l'écran de verrouillage : l'app s'ouvre sans taper le code.
+  await expect(tab(again, 'Budget')).toBeVisible();
+  await expect(again.getByText("Entre ton code pour ouvrir l'app")).toBeHidden();
+});

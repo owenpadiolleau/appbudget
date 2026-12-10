@@ -1,3 +1,5 @@
+import type { ProfileLock } from '../lib/lock';
+
 /** Profils d'utilisateurs sur un même appareil : chacun a ses propres données. */
 export interface Profile {
   id: string;
@@ -8,6 +10,8 @@ export interface Profile {
   emoji?: string;
   /** Photo de profil (image JPEG réduite, en data URL). Prioritaire sur l'emoji. */
   photo?: string;
+  /** Verrou de l'écran (code, et biométrie de cet appareil). Jamais dans les sauvegardes. */
+  lock?: ProfileLock;
 }
 
 /** Apparence d'un profil : emoji et/ou photo. */
@@ -103,3 +107,15 @@ export function firstEmoji(text: string): string | undefined {
 
 export const switchProfile = (index: ProfileIndex, id: string): ProfileIndex =>
   index.profiles.some((p) => p.id === id) ? { ...index, activeId: id } : index;
+
+/** Active, modifie ou retire (`undefined`) le verrou d'un profil. */
+export function setProfileLock(index: ProfileIndex, id: string, lock: ProfileLock | undefined): ProfileIndex {
+  return {
+    ...index,
+    profiles: index.profiles.map((p) => {
+      if (p.id !== id) return p;
+      const { lock: _old, ...rest } = p;
+      return lock ? { ...rest, lock } : rest;
+    }),
+  };
+}

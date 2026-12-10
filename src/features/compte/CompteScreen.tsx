@@ -10,6 +10,7 @@ import { activeProfile } from '../../store/profiles';
 import { Avatar } from '../profils/Avatar';
 import { BackupPanel } from './BackupPanel';
 import { IncomeShiftCard } from './IncomeShiftCard';
+import { LockCard } from './LockCard';
 
 const THEMES = [
   { id: 'light', label: 'Clair' },
@@ -43,7 +44,7 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-extrabold">{profile.name}</span>
             <span className="block text-[12px] text-muted">
-              {profileIndex.profiles.length > 1 ? `${profileIndex.profiles.length} profils sur cet appareil · changer` : 'Renommer, ou ajouter un profil (ex. ta copine)'}
+              {profileIndex.profiles.length > 1 ? `${profileIndex.profiles.length} profils sur cet appareil · changer` : 'Changer le prénom, l’avatar, ou ajouter un profil'}
             </span>
           </span>
           <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
@@ -105,6 +106,7 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
         </Card>
       )}
 
+      <LockCard />
       {data && data.mode !== 'demo' && <IncomeShiftCard data={data} />}
 
       <Card className="rise flex flex-col gap-3 p-5">
