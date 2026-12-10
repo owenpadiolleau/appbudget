@@ -22,6 +22,8 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
   const profile = activeProfile(profileIndex);
   const data = useApp((s) => s.data);
   const reset = useApp((s) => s.reset);
+  const resetAll = useApp((s) => s.resetAll);
+  const [confirmAll, setConfirmAll] = useState(false);
   const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice());
   const [confirm, setConfirm] = useState(false);
   const apply = useApp((s) => s.apply);
@@ -149,6 +151,25 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
             className="press min-h-11 rounded-2xl border border-line text-[13px] font-bold text-danger"
           >
             {data?.mode === 'demo' ? 'Effacer les exemples et recommencer' : `Effacer les données de ${profile.name}`}
+          </button>
+        )}
+        {confirmAll ? (
+          <div className="flex flex-col gap-2 rounded-2xl bg-surface-2 p-3">
+            <p className="text-[13px] font-semibold">
+              Tous les profils et toutes leurs données seront effacés de cet appareil. Tu repars de l'écran de bienvenue.
+            </p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setConfirmAll(false)} className="press min-h-11 flex-1 rounded-2xl bg-surface text-[13px] font-bold">
+                Annuler
+              </button>
+              <button type="button" onClick={() => void resetAll()} className="press min-h-11 flex-1 rounded-2xl bg-danger text-[13px] font-bold text-white">
+                Tout effacer
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setConfirmAll(true)} className="press min-h-11 text-[13px] font-bold text-muted">
+            Repartir de zéro (tous les profils)
           </button>
         )}
       </Card>

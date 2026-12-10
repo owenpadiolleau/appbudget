@@ -24,6 +24,8 @@ export function Welcome({ onImport }: { onImport: () => void }) {
   const fresh = isFreshIndex(index);
   const profile = activeProfile(index);
   const [step, setStep] = useState<Step>(fresh ? 'hello' : 'start');
+  // Le parcours complet n'est montré qu'au premier lancement : on garde l'info pour l'indicateur d'étapes.
+  const [fullFlow] = useState(fresh);
   const [people, setPeople] = useState<Person[]>([{ name: '', emoji: PROFILE_EMOJIS[0] }]);
   const [balance, setBalance] = useState('');
   const [showProfiles, setShowProfiles] = useState(false);
@@ -37,6 +39,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-14 pb-10">
+      {fullFlow && step !== 'hello' && <Steps current={step === 'who' ? 0 : step === 'pick' ? 1 : 2} />}
       {step === 'hello' && (
         <div className="flex flex-1 flex-col justify-between">
           <div className="rise flex flex-col gap-4 pt-6">
@@ -245,6 +248,17 @@ export function Welcome({ onImport }: { onImport: () => void }) {
       )}
 
       {showProfiles && <ProfileSheet onClose={() => setShowProfiles(false)} />}
+    </div>
+  );
+}
+
+/** Indicateur discret : Profils → Qui commence → Démarrage. */
+function Steps({ current }: { current: number }) {
+  return (
+    <div className="-mt-8 mb-4 flex justify-center gap-1.5" aria-label={`Étape ${current + 1} sur 3`}>
+      {[0, 1, 2].map((i) => (
+        <span key={i} className={`h-1.5 rounded-full transition-all ${i <= current ? 'w-6 bg-accent' : 'w-1.5 bg-line'}`} />
+      ))}
     </div>
   );
 }

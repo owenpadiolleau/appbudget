@@ -16,12 +16,24 @@ import { indexedDbRepository } from './repository';
 import { emptyData, type AppData } from './types';
 
 const repo = indexedDbRepository();
+const PICKED_KEY = 'profile-picked';
+const readPicked = () => {
+  try {
+    return sessionStorage.getItem(PICKED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
 
 interface AppState {
   /** `undefined` tant que le chargement n'est pas fini, `null` au premier lancement du profil. */
   data: AppData | null | undefined;
   /** Profils de l'appareil et profil actif. */
   profiles: ProfileIndex;
+  /** Profil choisi depuis l'ouverture de l'app (écran « Qui est là ? » sinon, s'il y a plusieurs profils). */
+  picked: boolean;
+  /** Ouvre le profil choisi sur l'écran « Qui est là ? ». */
+  pickProfile: (id: string) => Promise<void>;
   hydrate: () => Promise<void>;
   start: (mode: 'demo' | 'empty', checkingBalance?: number) => void;
   add: (tx: Transaction) => void;
@@ -40,6 +52,8 @@ interface AppState {
   setupProfiles: (people: { name: string; emoji?: string }[], activeIndex: number) => Promise<void>;
   /** Supprime un profil et toutes ses données. */
   deleteProfile: (id: string) => Promise<void>;
+  /** Efface tous les profils et leurs données : retour à l'écran de bienvenue. */
+  resetAll: () => Promise<void>;
 }
 
 export const useApp = create<AppState>((setState, getState) => {
@@ -49,6 +63,14 @@ export const useApp = create<AppState>((setState, getState) => {
   const saveIndex = (index: ProfileIndex) => {
     setState({ profiles: index });
     repo.saveIndex(index).catch((e: unknown) => console.error('Sauvegarde impossible', e));
+  };
+  const markPicked = () => {
+    setState({ picked: true });
+    try {
+      sessionStorage.setItem(PICKED_KEY, '1');
+    } catch {
+      // navigation privée : tant pis, l'écran reviendra
+    }
   };
   const loadActive = async () => {
     try {
@@ -69,6 +91,11 @@ export const useApp = create<AppState>((setState, getState) => {
   return {
     data: undefined,
     profiles: defaultIndex(),
+    picked: readPicked(),
+    pickProfile: async (id) => {
+      if (id !== getState().profiles.activeId) await getState().switchProfile(id);
+      else markPicked();
+    },
     hydrate: async () => {
       // Demande au navigateur de ne pas effacer nos données en cas de manque de place.
       void navigator.storage?.persist?.();
@@ -93,11 +120,13 @@ export const useApp = create<AppState>((setState, getState) => {
       setState({ data: null });
     },
     switchProfile: async (id) => {
+      markPicked();
       saveIndex(switchProfileIn(getState().profiles, id));
       setState({ data: undefined });
       await loadActive();
     },
     addProfile: async (name, emoji) => {
+      markPicked();
       saveIndex(addProfileTo(getState().profiles, name, crypto.randomUUID(), emoji));
       setState({ data: undefined });
       await loadActive();
@@ -105,10 +134,16 @@ export const useApp = create<AppState>((setState, getState) => {
     renameProfile: (id, name) => saveIndex(renameProfileIn(getState().profiles, id, name)),
     editProfile: (id, patch) => saveIndex(updateProfileIn(getState().profiles, id, patch)),
     setupProfiles: async (people, activeIndex) => {
+      markPicked();
       const index = setupProfilesIn(people, () => crypto.randomUUID());
       saveIndex(switchProfileIn(index, index.profiles[activeIndex]?.id ?? index.activeId));
       setState({ data: undefined });
       await loadActive();
+    },
+    resetAll: async () => {
+      await Promise.all(getState().profiles.profiles.map((p) => repo.clear(p.id)));
+      saveIndex(defaultIndex());
+      setState({ data: null });
     },
     deleteProfile: async (id) => {
       const before = getState().profiles;

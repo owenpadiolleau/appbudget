@@ -7,6 +7,8 @@ import { TxDetailSheet } from './features/budget/TxDetailSheet';
 import { CompteScreen } from './features/compte/CompteScreen';
 import { ImportSheet } from './features/import/ImportSheet';
 import { Welcome } from './features/onboarding/Welcome';
+import { ProfileGate } from './features/onboarding/ProfileGate';
+import { isFreshIndex } from './store/profiles';
 import { ProfileSheet } from './features/profils/ProfileSheet';
 import { AccountDetailSheet } from './features/patrimoine/AccountDetailSheet';
 import { AccountFormSheet } from './features/patrimoine/AccountFormSheet';
@@ -41,6 +43,8 @@ type Panel =
 
 export function App() {
   const data = useApp((s) => s.data);
+  const profiles = useApp((s) => s.profiles);
+  const picked = useApp((s) => s.picked);
   const hydrate = useApp((s) => s.hydrate);
   const add = useApp((s) => s.add);
   const remove = useApp((s) => s.remove);
@@ -107,7 +111,9 @@ export function App() {
   );
 
   if (data === undefined) return null; // chargement (quelques millisecondes)
-  if (data === null) return <Welcome onImport={() => setPanel({ kind: 'import' })} />;
+  // Premier lancement (ou remise à zéro) : création des profils, même si des données existent déjà.
+  if (data === null || isFreshIndex(profiles)) return <Welcome onImport={() => setPanel({ kind: 'import' })} />;
+  if (profiles.profiles.length > 1 && !picked) return <ProfileGate />;
 
   const accountOf = (id: string) => data.accounts.find((a) => a.id === id);
 
