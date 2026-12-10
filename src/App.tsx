@@ -95,7 +95,16 @@ export function App() {
   return (
     <div className="mx-auto min-h-full max-w-md px-4 pb-32" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
       <main key={tab}>
-        {tab === 'accueil' && <AccueilScreen data={data} onNavigate={setTab} onAdd={openAdd} onOpenTx={openTx} />}
+        {tab === 'accueil' && <AccueilScreen
+            data={data}
+            onNavigate={setTab}
+            onAdd={openAdd}
+            onOpenTx={openTx}
+            onOpenBudget={(m) => {
+              setBudgetMonth(m);
+              setTab('budget');
+            }}
+          />}
         {tab === 'budget' && <BudgetScreen data={data} onOpenTx={openTx} onAdd={openAdd} initialMonth={budgetMonth} />}
         {tab === 'patrimoine' && (
           <PatrimoineScreen
