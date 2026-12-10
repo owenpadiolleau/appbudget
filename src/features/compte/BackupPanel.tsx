@@ -77,7 +77,7 @@ export function BackupPanel({ data }: { data: AppData }) {
           <button
             type="button"
             onClick={() => setMode({ kind: 'save' })}
-            className="press flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-accent text-[13px] font-bold text-white"
+            className="press flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-accent text-[13px] font-bold text-accent-ink"
           >
             <Download size={16} aria-hidden="true" /> Sauvegarder
           </button>
@@ -118,7 +118,7 @@ export function BackupPanel({ data }: { data: AppData }) {
             <button
               type="submit"
               disabled={busy || mismatch || tooShort || (password !== '' && password2 === '')}
-              className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-white disabled:opacity-40"
+              className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-accent-ink disabled:opacity-40"
             >
               {password ? 'Créer (chiffrée)' : 'Créer sans mot de passe'}
             </button>
@@ -139,7 +139,7 @@ export function BackupPanel({ data }: { data: AppData }) {
             <button type="button" onClick={() => setMode({ kind: 'idle' })} className="press min-h-11 flex-1 rounded-2xl bg-surface text-[13px] font-bold">
               Annuler
             </button>
-            <button type="submit" disabled={!password} className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-white disabled:opacity-40">
+            <button type="submit" disabled={!password} className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-accent-ink disabled:opacity-40">
               Ouvrir
             </button>
           </div>
@@ -163,7 +163,7 @@ export function BackupPanel({ data }: { data: AppData }) {
                 setMode({ kind: 'idle' });
                 setMessage('Sauvegarde restaurée.');
               }}
-              className="press min-h-10 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-white"
+              className="press min-h-10 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-accent-ink"
             >
               Remplacer
             </button>

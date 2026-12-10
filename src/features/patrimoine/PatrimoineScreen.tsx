@@ -128,11 +128,11 @@ export function PatrimoineScreen({ data, onOpenAccount, onAddAccount, onChecking
         </div>
       )}
 
-      <div className="rise grid grid-cols-2 gap-2">
+      <div className="rise grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
         <button
           type="button"
           onClick={onAddAccount}
-          className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[14px] font-bold text-white"
+          className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[14px] font-bold text-accent-ink"
         >
           <Plus size={18} aria-hidden="true" /> Ajouter un compte
         </button>

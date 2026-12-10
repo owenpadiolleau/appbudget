@@ -27,7 +27,7 @@ import { formatEURRound, formatPct, formatSigned } from '../../lib/format';
 import type { AppData } from '../../store/types';
 import { MonthSwitcher } from '../budget/MonthSwitcher';
 import { Avatar } from '../profils/Avatar';
-import { activeProfile } from '../../store/profiles';
+import { activeProfile, firstName } from '../../store/profiles';
 import { useApp } from '../../store/useApp';
 import { backupDue } from '../../store/backup';
 
@@ -122,7 +122,7 @@ export function AccueilScreen({ data, onNavigate, onAdd, onImport, onOpenTx, onO
         <div>
           <p className="text-[13px] font-medium text-muted">{inProgress ? 'Mois en cours' : 'Bilan du mois'}</p>
           <h1 className="mt-0.5 text-[24px] font-extrabold tracking-tight">
-            Bonjour{profileIndex.profiles.length > 1 || profile.name !== 'Moi' ? ` ${profile.name}` : ''}
+            Bonjour{profileIndex.profiles.length > 1 || profile.name !== 'Moi' ? ` ${firstName(profile.name)}` : ''}
           </h1>
         </div>
         <div className="flex items-center gap-2">
@@ -130,7 +130,7 @@ export function AccueilScreen({ data, onNavigate, onAdd, onImport, onOpenTx, onO
             <button
               type="button"
               onClick={() => onNavigate('compte')}
-              className="press min-h-8 rounded-full bg-surface px-3 text-[12px] font-bold text-saving shadow-card"
+              className="press min-h-8 rounded-full bg-surface px-3 text-[12px] font-bold whitespace-nowrap text-saving shadow-card"
             >
               Mode exemple
             </button>
@@ -200,7 +200,7 @@ export function AccueilScreen({ data, onNavigate, onAdd, onImport, onOpenTx, onO
           <p className="text-[15px] font-bold">Rien en {monthName(month)} pour l'instant</p>
           <p className="text-[13px] text-muted">Touche le + pour ajouter une dépense ou déposer ton relevé.</p>
           <div className="mt-1 flex gap-2">
-            <button type="button" onClick={onAdd} className="press min-h-10 rounded-full bg-accent px-4 text-[13px] font-bold text-white">
+            <button type="button" onClick={onAdd} className="press min-h-10 rounded-full bg-accent px-4 text-[13px] font-bold text-accent-ink">
               Ajouter
             </button>
             <button type="button" onClick={onImport} className="press min-h-10 rounded-full bg-surface-2 px-4 text-[13px] font-bold">
@@ -327,8 +327,14 @@ export function AccueilScreen({ data, onNavigate, onAdd, onImport, onOpenTx, onO
           )}
         </div>
         <div className="flex h-1.5 w-full gap-[3px] overflow-hidden rounded-full" aria-hidden="true">
-          <div className="rounded-full bg-precaution" style={{ flex: precautionPart }} />
-          <div className="rounded-full bg-saving" style={{ flex: 1 - precautionPart }} />
+          {invested > 0 ? (
+            <>
+              <div className="rounded-full bg-precaution" style={{ flex: precautionPart }} />
+              <div className="rounded-full bg-saving" style={{ flex: 1 - precautionPart }} />
+            </>
+          ) : (
+            <div className="flex-1 rounded-full bg-line" />
+          )}
         </div>
         <div className="flex gap-4 text-[12px] text-muted">
           <span className="flex items-center gap-1.5">

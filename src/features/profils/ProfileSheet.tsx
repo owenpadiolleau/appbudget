@@ -76,7 +76,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
                 setLook({ emoji: PROFILE_EMOJIS[(profiles.length + 1) % PROFILE_EMOJIS.length]! });
                 setMode({ kind: 'add' });
               }}
-              className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-bold text-white"
+              className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-bold text-accent-ink"
             >
               <Plus size={18} aria-hidden="true" /> Ajouter un profil
             </button>
@@ -119,7 +119,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
               <button type="button" onClick={() => setMode({ kind: 'list' })} className="press min-h-12 flex-1 rounded-2xl bg-surface-2 text-[14px] font-bold">
                 Annuler
               </button>
-              <button type="submit" disabled={!name.trim()} className="press min-h-12 flex-1 rounded-2xl bg-accent text-[14px] font-bold text-white disabled:opacity-40">
+              <button type="submit" disabled={!name.trim()} className="press min-h-12 flex-1 rounded-2xl bg-accent text-[14px] font-bold text-accent-ink disabled:opacity-40">
                 Créer
               </button>
             </div>
@@ -142,7 +142,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
               <button type="button" onClick={() => setMode({ kind: 'list' })} className="press min-h-12 flex-1 rounded-2xl bg-surface-2 text-[14px] font-bold">
                 Annuler
               </button>
-              <button type="submit" disabled={!name.trim()} className="press min-h-12 flex-1 rounded-2xl bg-accent text-[14px] font-bold text-white disabled:opacity-40">
+              <button type="submit" disabled={!name.trim()} className="press min-h-12 flex-1 rounded-2xl bg-accent text-[14px] font-bold text-accent-ink disabled:opacity-40">
                 Enregistrer
               </button>
             </div>
@@ -156,7 +156,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
                       onClose();
                       void deleteProfile(mode.profile.id);
                     }}
-                    className="press min-h-11 rounded-2xl bg-danger text-[13px] font-bold text-white"
+                    className="press min-h-11 rounded-2xl bg-danger text-[13px] font-bold text-danger-ink"
                   >
                     Oui, supprimer
                   </button>

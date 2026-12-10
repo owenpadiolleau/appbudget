@@ -76,7 +76,7 @@ export function LockCard() {
             <button type="button" onClick={() => setEditing(false)} className="press min-h-11 flex-1 rounded-2xl bg-surface text-[13px] font-bold">
               Annuler
             </button>
-            <button type="submit" disabled={!isValidPin(pin) || pin !== pin2} className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-white disabled:opacity-40">
+            <button type="submit" disabled={!isValidPin(pin) || pin !== pin2} className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-accent-ink disabled:opacity-40">
               Enregistrer le code
             </button>
           </div>
@@ -109,7 +109,7 @@ export function LockCard() {
           </div>
         </>
       ) : (
-        <button type="button" onClick={() => setEditing(true)} className="press min-h-11 rounded-2xl bg-accent text-[13px] font-bold text-white">
+        <button type="button" onClick={() => setEditing(true)} className="press min-h-11 rounded-2xl bg-accent text-[13px] font-bold text-accent-ink">
           Activer un code
         </button>
       )}

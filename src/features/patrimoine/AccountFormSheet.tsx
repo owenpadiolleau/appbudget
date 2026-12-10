@@ -139,7 +139,7 @@ export function AccountFormSheet({ account, onClose, onSave, onDelete }: Props) 
 
         {error && <p className="text-[13px] font-semibold text-danger">{error}</p>}
 
-        <button type="submit" className="press min-h-12 shrink-0 rounded-2xl bg-accent text-[15px] font-bold text-white">
+        <button type="submit" className="press min-h-12 shrink-0 rounded-2xl bg-accent text-[15px] font-bold text-accent-ink">
           {editing ? 'Enregistrer' : 'Créer le compte'}
         </button>
 
@@ -151,7 +151,7 @@ export function AccountFormSheet({ account, onClose, onSave, onDelete }: Props) 
                 <button type="button" onClick={() => setConfirmDelete(false)} className="press min-h-11 flex-1 rounded-2xl bg-surface-2 text-[13px] font-bold">
                   Garder
                 </button>
-                <button type="button" onClick={onDelete} className="press min-h-11 flex-1 rounded-2xl bg-danger text-[13px] font-bold text-white">
+                <button type="button" onClick={onDelete} className="press min-h-11 flex-1 rounded-2xl bg-danger text-[13px] font-bold text-danger-ink">
                   Supprimer
                 </button>
               </div>

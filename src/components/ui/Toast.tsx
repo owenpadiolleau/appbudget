@@ -18,7 +18,7 @@ export function Toast({ toast, onClose }: { toast: ToastState; onClose: () => vo
             toast.onUndo?.();
             onClose();
           }}
-          className="press min-h-9 rounded-full bg-accent px-3 font-bold text-white"
+          className="press min-h-9 rounded-full bg-accent px-3 font-bold text-accent-ink"
         >
           Annuler
         </button>

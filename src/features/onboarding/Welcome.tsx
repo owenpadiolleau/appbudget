@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, FileUp, Keyboard, Plus, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { keypadValue } from '../../lib/keypad';
-import { PROFILE_EMOJIS, PROFILE_TONES, activeProfile, isFreshIndex, type ProfileLook } from '../../store/profiles';
+import { PROFILE_EMOJIS, PROFILE_TONES, activeProfile, firstName, isFreshIndex, type ProfileLook } from '../../store/profiles';
 import { LookPicker } from '../profils/LookPicker';
 import { RestoreFlow } from '../compte/RestoreFlow';
 import type { BackupContent } from '../../store/backup';
@@ -44,7 +44,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-14 pb-10">
+    <div className="safe-top mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-10">
       {fullFlow && step !== 'hello' && <Steps current={step === 'who' ? 0 : step === 'pick' ? 1 : 2} />}
       {step === 'hello' && (
         <div className="flex flex-1 flex-col justify-between">
@@ -73,7 +73,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
             <button
               type="button"
               onClick={() => setStep('who')}
-              className="press flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-bold text-white"
+              className="press flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-bold text-accent-ink"
             >
               C'est parti <ArrowRight size={18} aria-hidden="true" />
             </button>
@@ -142,7 +142,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
           <button
             type="submit"
             disabled={valid.length === 0}
-            className="press mt-auto flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-bold text-white disabled:opacity-40"
+            className="press mt-auto flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-bold text-accent-ink disabled:opacity-40"
           >
             Continuer <ArrowRight size={18} aria-hidden="true" />
           </button>
@@ -178,7 +178,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
             <button type="button" onClick={() => setShowProfiles(true)} className="press rounded-full" aria-label="Changer de profil">
               <Avatar profile={profile} size={64} />
             </button>
-            <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">Salut {profile.name} ! Comment tu démarres ?</h1>
+            <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">Salut {firstName(profile.name)} ! Comment tu démarres ?</h1>
           </div>
           <div className="flex flex-col gap-3">
             <Choice
@@ -227,7 +227,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
             <span className="text-[22px] font-extrabold text-muted">€</span>
           </div>
           <p className="text-[12px] text-muted">Tu pourras le recaler plus tard, ou il se calera tout seul avec ton premier relevé.</p>
-          <button type="submit" className="press mt-auto min-h-14 rounded-2xl bg-accent text-[16px] font-bold text-white">
+          <button type="submit" className="press mt-auto min-h-14 rounded-2xl bg-accent text-[16px] font-bold text-accent-ink">
             C'est parti
           </button>
         </form>
@@ -246,7 +246,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
               <div className="rise flex flex-col gap-1.5">
                 <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">Retrouve tes données</h1>
                 <p className="text-[14px] text-muted">
-                  Choisis le fichier de sauvegarde créé depuis Compte (dans iCloud Drive, Google Drive, Fichiers, tes e-mails…). S'il est protégé, on te demandera son mot de passe.
+                  Choisis le fichier de sauvegarde créé depuis Réglages (dans iCloud Drive, Google Drive, Fichiers, tes e-mails…). S'il est protégé, on te demandera son mot de passe.
                 </p>
               </div>
               <RestoreFlow onContent={setBackup} />
@@ -255,7 +255,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
             <div className="rise flex flex-1 flex-col items-center gap-4 pt-6 text-center">
               <Avatar profile={{ name: backup.profile?.name ?? 'Moi', tone: PROFILE_TONES[0], emoji: backup.profile?.emoji ?? PROFILE_EMOJIS[0], photo: backup.profile?.photo }} size={96} />
               <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">
-                {backup.profile ? `Re-bonjour ${backup.profile.name} !` : 'Sauvegarde trouvée'}
+                {backup.profile ? `Re-bonjour ${firstName(backup.profile.name)} !` : 'Sauvegarde trouvée'}
               </h1>
               <p className="text-[14px] text-muted">
                 {backup.data.transactions.length} opérations et {backup.data.accounts.length} comptes
@@ -264,7 +264,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
               <button
                 type="button"
                 onClick={() => void restoreBackup(backup, false)}
-                className="press mt-auto flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-bold text-white"
+                className="press mt-auto flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-bold text-accent-ink"
               >
                 Tout récupérer <ArrowRight size={18} aria-hidden="true" />
               </button>
@@ -314,14 +314,14 @@ function Choice({
     <button
       type="button"
       onClick={onClick}
-      className={`press rise flex items-center gap-4 rounded-card p-4 text-left shadow-card ${accent ? 'bg-accent text-white' : 'bg-surface'}`}
+      className={`press rise flex items-center gap-4 rounded-card p-4 text-left shadow-card ${accent ? 'bg-accent text-accent-ink' : 'bg-surface'}`}
     >
       <span className={`flex size-12 shrink-0 items-center justify-center rounded-full ${accent ? 'bg-white/20' : 'bg-surface-2'}`}>
         <Icon size={22} aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[16px] font-extrabold">{title}</span>
-        <span className={`block text-[13px] ${accent ? 'text-white/85' : 'text-muted'}`}>{text}</span>
+        <span className={`block text-[13px] ${accent ? 'text-accent-ink/85' : 'text-muted'}`}>{text}</span>
       </span>
     </button>
   );

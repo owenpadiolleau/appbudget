@@ -1,7 +1,7 @@
 import { Delete, Fingerprint, ScanFace } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { PIN_LENGTH, biometricName, checkPin, verifyBiometric } from '../../lib/lock';
-import { activeProfile } from '../../store/profiles';
+import { activeProfile, firstName } from '../../store/profiles';
 import { useApp } from '../../store/useApp';
 import { Avatar } from '../profils/Avatar';
 
@@ -67,10 +67,10 @@ export function LockScreen() {
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-between gap-6 px-6 py-12">
+    <div className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-between gap-6 safe-top px-6 pb-12">
       <div className="rise flex flex-col items-center gap-3 pt-6 text-center">
         <Avatar profile={profile} size={84} />
-        <h1 className="text-[24px] font-extrabold tracking-tight">Bonjour {profile.name}</h1>
+        <h1 className="text-[24px] font-extrabold tracking-tight">Bonjour {firstName(profile.name)}</h1>
         <p className="text-[14px] text-muted">Entre ton code pour ouvrir l'app</p>
         <div key={shake} className={`mt-2 flex gap-4 ${shake ? 'shake' : ''}`} aria-label={`${pin.length} chiffre${pin.length > 1 ? 's' : ''} sur ${PIN_LENGTH}`} role="status">
           {Array.from({ length: PIN_LENGTH }, (_, i) => (
@@ -115,7 +115,7 @@ export function LockScreen() {
             <button
               type="button"
               onClick={() => void (index.profiles.length > 1 ? deleteProfile(profile.id).then(unpick) : resetAll())}
-              className="press min-h-12 rounded-2xl bg-danger font-bold text-white"
+              className="press min-h-12 rounded-2xl bg-danger font-bold text-danger-ink"
             >
               Oui, effacer {profile.name} de cet appareil
             </button>

@@ -78,7 +78,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
           <button
             type="button"
             onClick={() => setMode({ kind: 'value' })}
-            className="press min-h-12 rounded-2xl bg-accent text-[15px] font-bold text-white"
+            className="press min-h-12 rounded-2xl bg-accent text-[15px] font-bold text-accent-ink"
           >
             Mettre à jour le solde
           </button>
@@ -150,7 +150,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
                             setMode({ kind: 'view' });
                             onToast(`${h.name} vendu`);
                           }}
-                          className="press min-h-10 flex-1 rounded-xl bg-danger text-[13px] font-bold text-white"
+                          className="press min-h-10 flex-1 rounded-xl bg-danger text-[13px] font-bold text-danger-ink"
                         >
                           Vendre
                         </button>
@@ -208,7 +208,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
               <button
                 type="button"
                 onClick={() => setMode({ kind: 'holding' })}
-                className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-bold text-white"
+                className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-bold text-accent-ink"
               >
                 <Plus size={18} aria-hidden="true" /> Ajouter une action, un ETF…
               </button>
@@ -254,7 +254,7 @@ function AmountForm({
         <button type="button" onClick={onCancel} className="press min-h-11 flex-1 rounded-2xl bg-surface-2 text-[13px] font-bold">
           Annuler
         </button>
-        <button type="submit" disabled={parsed === null || parsed < 0} className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-white disabled:opacity-40">
+        <button type="submit" disabled={parsed === null || parsed < 0} className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-accent-ink disabled:opacity-40">
           Valider
         </button>
       </div>
@@ -313,7 +313,7 @@ function HoldingForm({
         <button type="button" onClick={onCancel} className="press min-h-11 flex-1 rounded-2xl bg-surface-2 text-[13px] font-bold">
           Annuler
         </button>
-        <button type="submit" disabled={!valid} className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-white disabled:opacity-40">
+        <button type="submit" disabled={!valid} className="press min-h-11 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-accent-ink disabled:opacity-40">
           {holding ? 'Enregistrer' : 'Ajouter'}
         </button>
       </div>

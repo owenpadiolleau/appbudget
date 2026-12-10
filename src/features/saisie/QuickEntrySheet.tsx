@@ -193,7 +193,7 @@ export function QuickEntrySheet({ onClose, onSaved, editing, initialMode }: Prop
             onChange={(e) => setNote(e.target.value)}
             placeholder="Ajouter une note"
             maxLength={80}
-            className="h-9 w-full rounded-full bg-surface-2 px-4 text-center text-[13px] text-ink placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none"
+            className="h-9 w-full rounded-full bg-surface-2 px-4 text-center text-[16px] text-ink placeholder:text-muted focus:ring-2 focus:ring-accent focus:outline-none"
           />
           )}
         </div>
@@ -254,7 +254,7 @@ export function QuickEntrySheet({ onClose, onSaved, editing, initialMode }: Prop
                   type="button"
                   onClick={() => setMode(m)}
                   aria-pressed={mode === m}
-                  className={`press min-h-8 rounded-full px-3 text-[12px] font-bold ${mode === m ? 'bg-saving text-white' : 'bg-surface-2 text-muted'}`}
+                  className={`press min-h-8 rounded-full px-3 text-[12px] font-bold ${mode === m ? 'bg-saving text-surface' : 'bg-surface-2 text-muted'}`}
                 >
                   {m === 'saving' ? 'Mettre de côté' : 'Reprendre de l’épargne'}
                 </button>
@@ -286,7 +286,7 @@ export function QuickEntrySheet({ onClose, onSaved, editing, initialMode }: Prop
           <button
             type="button"
             onClick={saveSameCategory}
-            className="press min-h-12 shrink-0 rounded-2xl bg-accent text-[15px] font-bold text-white"
+            className="press min-h-12 shrink-0 rounded-2xl bg-accent text-[15px] font-bold text-accent-ink"
           >
             Enregistrer
           </button>

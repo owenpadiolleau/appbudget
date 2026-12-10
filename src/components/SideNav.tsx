@@ -26,7 +26,7 @@ export function SideNav({ tab, onTab, onAdd, onProfiles }: Props) {
         </span>
       </div>
 
-      <button type="button" onClick={onAdd} className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-bold text-white">
+      <button type="button" onClick={onAdd} className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent text-[15px] font-bold text-accent-ink">
         <Plus size={20} strokeWidth={2.6} aria-hidden="true" /> Ajouter
       </button>
 

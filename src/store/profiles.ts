@@ -119,3 +119,6 @@ export function setProfileLock(index: ProfileIndex, id: string, lock: ProfileLoc
     }),
   };
 }
+
+/** Prénom pour les salutations : « Marie-Charlotte Durand » → « Marie-Charlotte ». */
+export const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
