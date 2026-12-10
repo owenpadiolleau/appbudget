@@ -278,6 +278,25 @@ test('PEA : clé de cours, titre choisi par recherche, cours actualisé', async 
   await expect(dlg.getByText('250,00 €').first()).toBeVisible();
 });
 
+test('lancement : animation du logo, puis l’écran suivant ; un toucher la passe', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./');
+  const splash = page.locator('.splash');
+  await expect(splash).toBeVisible();
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0e1a2b');
+  // Elle se termine seule en moins de 3 s.
+  await expect(splash).toHaveCount(0, { timeout: 3000 });
+  await expect(page.getByRole('button', { name: /C'est parti/ })).toBeVisible();
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#F3F4F6');
+
+  // Une seule fois par ouverture ; à la suivante, un toucher passe directement à la suite.
+  await page.reload();
+  await expect(splash).toBeVisible();
+  await page.mouse.click(10, 10);
+  await expect(splash).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /C'est parti/ })).toBeVisible();
+});
+
 test('saisie rapide : dépense puis revenu, avec annulation', async ({ page }) => {
   await onboard(page, ['Jean']);
   await page.getByRole('button', { name: /Tout saisir à la main/ }).click();
