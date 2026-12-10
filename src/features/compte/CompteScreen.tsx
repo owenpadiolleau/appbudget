@@ -1,9 +1,11 @@
-import { ChevronRight, Database, FileUp, Palette } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronRight, Database, Download, FileUp, Palette, Upload } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Segmented } from '../../components/ui/Segmented';
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../../lib/theme';
+import { backupFileName, parseBackup, serializeBackup } from '../../store/backup';
 import { useApp } from '../../store/useApp';
+import type { AppData } from '../../store/types';
 
 const THEMES = [
   { id: 'light', label: 'Clair' },
@@ -16,6 +18,21 @@ export function CompteScreen({ onImport }: { onImport: () => void }) {
   const reset = useApp((s) => s.reset);
   const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice());
   const [confirm, setConfirm] = useState(false);
+  const apply = useApp((s) => s.apply);
+  const restoreInput = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<AppData | null>(null);
+  const [backupMsg, setBackupMsg] = useState('');
+
+  const download = () => {
+    if (!data) return;
+    const url = URL.createObjectURL(new Blob([serializeBackup(data)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = backupFileName();
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setBackupMsg('Sauvegarde téléchargée. Garde-la dans tes fichiers ou ton Drive.');
+  };
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -57,8 +74,62 @@ export function CompteScreen({ onImport }: { onImport: () => void }) {
         <p className="text-[13px] text-muted">
           {data?.mode === 'demo'
             ? 'Tu utilises les données d’exemple. Efface-les pour démarrer avec tes vraies données.'
-            : 'Tes données sont enregistrées sur cet appareil uniquement. L’export et l’import arrivent bientôt.'}
+            : 'Tes données sont enregistrées sur cet appareil uniquement. Fais une sauvegarde de temps en temps, ou pour passer du téléphone à l’ordi.'}
         </p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={download} className="press flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 text-[13px] font-bold">
+            <Download size={16} aria-hidden="true" /> Sauvegarder
+          </button>
+          <button
+            type="button"
+            onClick={() => restoreInput.current?.click()}
+            className="press flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-surface-2 text-[13px] font-bold"
+          >
+            <Upload size={16} aria-hidden="true" /> Restaurer
+          </button>
+        </div>
+        <input
+          ref={restoreInput}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            try {
+              setPending(parseBackup(await f.text()));
+              setBackupMsg('');
+            } catch (err) {
+              setBackupMsg(err instanceof Error ? err.message : 'Fichier illisible.');
+            }
+          }}
+        />
+        {pending && (
+          <div className="flex flex-col gap-2 rounded-2xl bg-surface-2 p-3">
+            <p className="text-[13px]">
+              Remplacer tes données actuelles par cette sauvegarde ({pending.transactions.length} opérations, {pending.accounts.length} comptes) ?
+            </p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setPending(null)} className="press min-h-10 flex-1 rounded-2xl bg-surface text-[13px] font-bold">
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = pending;
+                  apply(() => next);
+                  setPending(null);
+                  setBackupMsg('Sauvegarde restaurée.');
+                }}
+                className="press min-h-10 flex-1 rounded-2xl bg-accent text-[13px] font-bold text-white"
+              >
+                Remplacer
+              </button>
+            </div>
+          </div>
+        )}
+        {backupMsg && <p className="text-[12px] font-semibold text-muted">{backupMsg}</p>}
         {confirm ? (
           <div className="flex gap-2">
             <button type="button" onClick={() => setConfirm(false)} className="press min-h-11 flex-1 rounded-2xl bg-surface-2 text-[13px] font-bold">
