@@ -33,7 +33,7 @@ export function displayName(label: string): string {
 export const directionOf = (amount: number): Direction => (amount < 0 ? 'out' : 'in');
 
 /** [mots-clés, catégorie] : premier trouvé gagne, l'ordre compte (Pharmacie Auchan → santé). */
-const OUT_DICTIONARY: [string[], string][] = [
+const BASE_OUT_DICTIONARY: [string[], string][] = [
   [['PHARMACIE', 'PHARMA', 'MEDECIN', 'DOCTEUR', 'DR', 'DOCTOLIB', 'DENTISTE', 'DENTAIRE', 'OPTIC', 'OPTICIEN', 'OPTIQUE', 'LABORATOIRE', 'LABO', 'HOPITAL', 'CLINIQUE', 'KINE', 'OSTEO', 'MUTUELLE', 'ORTHODONTISTE'], 'sante'],
   [['MAXI ZOO', 'ANIMALIS', 'VETERINAIRE', 'VETO', 'ZOOPLUS', 'TRUFFAUT', 'JARDILAND', 'MEDOR', 'ANIMALERIE', 'WANIMO'], 'animaux'],
   [['UBER EATS', 'DELIVEROO', 'JUST EAT', 'MCDONALD', 'MCDONALDS', 'MC DONALDS', 'MCDO', 'BURGER KING', 'KFC', 'QUICK', 'DOMINOS', 'PIZZA', 'SUSHI', 'STARBUCKS', 'BRIOCHE DOREE', 'COLUMBUS', 'RESTAURANT', 'RESTO', 'BRASSERIE', 'BOULANGERIE', 'PATISSERIE', 'BISTRO', 'BISTROT', 'CAFE', 'KEBAB', 'TACOS', 'O TACOS', 'FIVE GUYS', 'LUNCH', 'SNACK', 'TRAITEUR', 'CREPERIE'], 'restaurants'],
@@ -56,6 +56,40 @@ const OUT_DICTIONARY: [string[], string][] = [
   [['COTISATION', 'FRAIS', 'COMMISSION', 'AGIOS', 'INTERETS DEBITEURS', 'TENUE DE COMPTE', 'OPTION', 'OFFRE GROUPEE', 'COMPTE A COMPOSER', 'ASSURANCE MOYENS'], 'frais-bancaires'],
   [['NOTE DE FRAIS'], 'frais'],
 ];
+
+/** Enseignes et mots-clés en plus, rangés dans la catégorie de la même famille (l'ordre des catégories ne change pas). */
+const MORE_OUT: Record<string, string[]> = {
+  sante: ['PHIE', 'PHAR', 'PHARMA', 'LUNETTES', 'KRYS', 'AFFLELOU', 'OPTIC 2000', 'ATOL', 'GENERALE D OPTIQUE', 'AUDIKA', 'AMPLIFON', 'RADIOLOGIE', 'CABINET MEDICAL', 'INFIRMIER', 'PODOLOGUE', 'PSYCHOLOGUE', 'SANTE'],
+  restaurants: [
+    'BUFFALO GRILL', 'HIPPOPOTAMUS', 'COURTEPAILLE', 'FLUNCH', 'LA PATAT', 'POMME DE PAIN', 'PAUL', 'MARIE BLACHERE', 'LA MIE CALINE', 'FEUILLETTE',
+    'EXKI', 'PRET A MANGER', 'BAGELSTEIN', 'COJEAN', 'TACO BELL', 'POPEYES', 'PIZZA HUT', 'DEL ARTE', 'VAPIANO', 'BIG FERNAND', 'BCHEF', 'CHIPOTLE',
+    'JOE THE JUICE', 'COSTA', 'TIM HORTONS', 'CROUS', 'SODEXO', 'NEWREST', 'ELIOR', 'BISTRO', 'PIZZERIA', 'BURGER', 'BURGERS', 'GRILL', 'TRATTORIA',
+    'CANTINE', 'RAMEN', 'POKE', 'BOWL', 'JUICE', 'COFFEE', 'TEA', 'BAGEL', 'CREPES', 'GLACIER', 'GLACES', 'ENTRECOTE', 'L ENTRECOTE', 'BOUCHON',
+    'PAINS', 'FOURNIL', 'BOULANGER PATISSIER', 'SUBWAY', 'O TACOS', 'BRIOCHE', 'FOOD', 'FOODS', 'BURRITO', 'NOODLES', 'WOK', 'THAI', 'INDIEN',
+  ],
+  supermarche: ['INTER', 'UEP', 'MONOP', 'ATAC', 'SIMPLY', 'THIRIET', 'O MARCHE FRAIS', 'MARCHE', 'HALLES', 'FROMAGERIE', 'CAVISTE', 'DRIVE', 'CARREFOUR MARKET', 'BIO C BON', 'LA GRANDE EPICERIE'],
+  internet: ['SOSH MOBILE', 'FREE PRO'],
+  abonnements: ['UBER ONE', 'CANVA', 'NOTION', 'SUNO', 'MIDJOURNEY', 'DROPBOX', 'LINKEDIN', 'TINDER', 'BUMBLE', 'HINGE', 'STRAVA', 'DUOLINGO', 'BLINKIST', 'KINDLE', 'SPOTIFY AB'],
+  sport: ['SPORT', 'SPORTS', 'RUN', 'I RUN', 'RUNNING', 'NJUKO', 'FINISHERS', 'DOSSARD', 'MARATHON', 'TRAIL', 'FITNESS PARK', 'CLUB MED GYM', 'SALLE DE SPORT', 'SURF', 'SKI', 'FORFAIT'],
+  sorties: ['CAVE', 'VINS', 'BIERES', 'BIERE', 'KARTING', 'LASER', 'KINEPOLIS', 'MEGA CGR', 'FESTIVAL', 'BILLETTERIE', 'BILLETREDUC', 'FNAC BILLETTERIE', 'WEEZEVENT', 'HELLOASSO', 'LOUNGE', 'NIGHT', 'SPECTACLE', 'PARC', 'ZOO', 'AQUARIUM', 'JEUX'],
+  vacances: ['TRAINLINE', 'OPODO', 'KAYAK', 'LODGIFY', 'GITES', 'GITE', 'RESIDENCE', 'VACANCES', 'MOTEL', 'HOSTEL', 'AUBERGE'],
+  cosmetiques: ['ONGLES', 'NAILS', 'SPA', 'MASSAGE', 'BEAUTE', 'PARFUMERIE'],
+  carburant: ['TOTAL', 'INTERMARCHE CARBURANT', 'ESSENCE', 'GAZOLE', 'DAC PETRO', 'PETRO', 'IZIVIA', 'IONITY', 'TESLA SUPERCHARGER'],
+  transports: ['AUTOROUTE', 'AUTOROUTES', 'TUNNEL', 'TUNNELS', 'STATIONNEMENT', 'STATIONNEM', 'PKG', 'MOBILIT', 'MOBILITE', 'PONY', 'BIRD', 'TRAM', 'BUS', 'METRO', 'NAVETTE', 'BATEAU', 'FERRY', 'CORSICA', 'BRITTANY FERRIES', 'SMTPC', 'PREFECTURE', 'ANTS'],
+  achats: [
+    'PRINTEMPS', 'GALERIES LAFAYETTE', 'BHV', 'STOKOMANI', 'NOZ', 'CENTRAKOR', 'LA FOIR FOUILLE', 'MAXI BAZAR', 'B M', 'BAZARLAND', 'MICROMANIA', 'JOUECLUB',
+    'KING JOUET', 'LA GRANDE RECRE', 'LIBRAIRIE', 'PAPETERIE', 'TISSUS', 'MERCERIE', 'BIZZBEE', 'BZB', 'JACK JONES', 'SUPERDRY', 'DEVRED', 'PIMKIE', 'PROMOD',
+    'CAMAIEU', 'SANDRO', 'MAJE', 'THE KOOPLES', 'LEVIS', 'LACOSTE', 'TOMMY HILFIGER', 'RALPH LAUREN', 'CARHARTT', 'VANS', 'CONVERSE', 'NEW BALANCE',
+    'ASICS', 'PUMA', 'BRICE', 'GAP', 'ETAM', 'UNDIZ', 'OYSHO', 'STRADIVARIUS', 'MASSIMO DUTTI', 'COS', 'ARKET', 'AMERICAN VINTAGE', 'SEZANE', 'KIABI',
+    'GEMO', 'LA HALLE', 'CHAUSSEA', 'ELOGE', 'MONDIAL RELAY', 'RELAY', 'COLISSIMO', 'LA POSTE', 'CHRONOPOST', 'PAYPAL', 'SHOP', 'STORE', 'BOUTIQUE',
+    'MAGASIN', 'BAZAR', 'DECO', 'MAISON', 'JARDIN', 'BRICOLAGE', 'MR BRICOLAGE', 'WELDOM', 'POINT P', 'MESPLAQUES', 'DARTY', 'APPLE STORE', 'SAMSUNG',
+    'OUTLET', 'VETEMENTS', 'CHAUSSURES', 'MODE', 'BIJOUX', 'BIJOUTERIE', 'HORLOGERIE', 'PANDORA', 'SWAROVSKI',
+  ],
+  cadeaux: ['LEETCHI', 'FLEURS', 'FLEUR', 'FLORA', 'FLORISTE', 'CAGNOTTE', 'LYDIA CAGNOTTE'],
+  'frais-bancaires': ['FORFAITISATION', 'INTERETS', 'DEBITEURS', 'ASSURANCE CARTE'],
+};
+
+const OUT_DICTIONARY: [string[], string][] = BASE_OUT_DICTIONARY.map(([words, cat]) => [[...words, ...(MORE_OUT[cat] ?? [])], cat]);
 
 const IN_DICTIONARY: [string[], string][] = [
   [['SALAIRE', 'SALAIRES', 'PAIE', 'PAYE', 'REMUNERATION', 'TRAITEMENT', 'DRFIP PAYE', 'SOLDE MILITAIRE'], 'salaire'],
@@ -96,11 +130,27 @@ export interface CategorizeContext {
 
 const digits = (s: string) => s.replace(/\D/g, '');
 
+/**
+ * Deux clés qui désignent la même personne ou le même commerçant malgré un libellé coupé par la banque :
+ * « WERO ALICE MARTI » et « WERO ALICE MARTINEZ ».
+ */
+export function similarKey(a: string, b: string): boolean {
+  if (a === b) return true;
+  const x = a.split(' ');
+  const y = b.split(' ');
+  if (x.length !== y.length || x.length < 2) return false;
+  return x.every((w, i) => {
+    const v = y[i]!;
+    return w === v || (Math.min(w.length, v.length) >= 4 && (w.startsWith(v) || v.startsWith(w)));
+  });
+}
+
 export function findRule(rules: readonly Rule[], key: string, direction: Direction): Rule | undefined {
   const candidates = rules.filter((r) => (r.direction ?? direction) === direction);
   return (
     candidates.find((r) => r.key === key) ??
-    candidates.filter((r) => key.startsWith(`${r.key} `)).sort((a, b) => b.key.length - a.key.length)[0]
+    candidates.filter((r) => key.startsWith(`${r.key} `)).sort((a, b) => b.key.length - a.key.length)[0] ??
+    candidates.find((r) => similarKey(r.key, key))
   );
 }
 
@@ -135,7 +185,8 @@ export function categorize(op: RawOp, ctx: CategorizeContext): Suggestion {
 
   // 3. Virement à ton propre nom, ou vers un numéro de compte inconnu.
   const isTransfer = /\bVIR|VIREMENT|VERSEMENT|TRANSFERT/.test(text);
-  const toSelf = ctx.holder.length > 0 && ctx.holder.every((w) => containsWord(full, w));
+  // Le nom doit être dans le libellé lui-même : un salaire peut citer ton nom dans son motif.
+  const toSelf = ctx.holder.length > 0 && ctx.holder.every((w) => containsWord(text, w));
   const bareAccountNumber = /^(VIREMENT|VIR|VIREMENT WEB)? ?\d{8,}$/.test(text);
   if (isTransfer && (toSelf || bareAccountNumber)) {
     // Le même mouvement, en sens inverse, figure dans l'historique d'un compte d'épargne déjà importé.
@@ -160,9 +211,22 @@ export function categorize(op: RawOp, ctx: CategorizeContext): Suggestion {
     };
   }
 
+  // Versement vers un compte nommé dans le libellé (« Versement sur PEA »).
+  if (isTransfer) {
+    const named = ctx.accounts.filter((a) => canReceiveSaving(a) && containsWord(text, normalize(a.name)));
+    if (named.length === 1) {
+      return { type: transferType(direction), category: 'epargne', targetAccountId: named[0]!.id, confidence: 'auto', reason: `Compte ${named[0]!.name}` };
+    }
+  }
+
   if (direction === 'out') {
-    const category = lookup(OUT_DICTIONARY, text);
+    // Le complément de la banque (« … - Intermarché ») aide à reconnaître le commerçant.
+    const category = lookup(OUT_DICTIONARY, text) ?? lookup(OUT_DICTIONARY, full);
     if (category) return { type: 'expense', category, confidence: 'auto' };
+    // Paiement carte chez un commerçant inconnu : pas de question, on le range dans « Autres dépenses » (modifiable).
+    if (/^(CARTE|CB|PAIEMENT CB|PAIEMENT CARTE)\b/.test(text)) {
+      return { type: 'expense', category: 'autres', confidence: 'auto', reason: 'Commerçant inconnu' };
+    }
     return { type: 'expense', category: 'autres', confidence: 'ask', question: 'category' };
   }
 
@@ -171,8 +235,13 @@ export function categorize(op: RawOp, ctx: CategorizeContext): Suggestion {
     return { type: 'income', category: REFUND_CATEGORY, confidence: 'auto', reason: 'Remboursement sur ta carte' };
   }
   const peer = PEER_TO_PEER.some((p) => containsWord(text, p));
-  const category = lookup(IN_DICTIONARY, text);
-  if (category && !peer) return { type: 'income', category, confidence: 'auto' };
+  const category = lookup(IN_DICTIONARY, text) ?? lookup(IN_DICTIONARY, full);
+  // Entre particuliers, seul un motif clair suffit (« Salaire septembre », « Remboursement »).
+  if (category && (!peer || category === 'salaire' || category === REFUND_CATEGORY)) return { type: 'income', category, confidence: 'auto' };
+  // Argent reçu d'une enseigne où l'on dépense d'habitude (Engie, Amazon…) : un remboursement.
+  if (!peer && lookup(OUT_DICTIONARY, text)) {
+    return { type: 'income', category: REFUND_CATEGORY, confidence: 'auto', reason: 'Remboursement d’une enseigne' };
+  }
   // Un gros virement d'une entreprise ressemble plus à un salaire qu'à un remboursement.
   const looksLikePay = !category && op.amount >= 400 && !/WERO|LYDIA|PAYLIB|PAYPAL/.test(text);
   return {

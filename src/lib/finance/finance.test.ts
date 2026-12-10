@@ -10,6 +10,7 @@ import {
   creditAccount,
   holdingGainPct,
   monthSummary,
+  flowOf,
   monthsInclusive,
   netWorth,
   ownerShare,
@@ -83,6 +84,13 @@ describe('récap du mois', () => {
     expect(s.savingsRate).toBeCloseTo(1879.5 / 2800);
     expect(s.budgetUsed).toBeCloseTo(1220.5 / 2800);
     expect(s.budgetLevel).toBe('ok');
+  });
+  it('range chaque opération dans Revenus, Dépenses ou Épargne, comme le récap', () => {
+    expect(flowOf(tx({ type: 'income', amount: 10, date: '2026-03-01', category: 'salaire' }))).toBe('income');
+    expect(flowOf(tx({ type: 'income', amount: 10, date: '2026-03-01', category: 'remboursement' }))).toBe('expense');
+    expect(flowOf(tx({ type: 'expense', amount: 10, date: '2026-03-01' }))).toBe('expense');
+    expect(flowOf(tx({ type: 'saving', amount: 10, date: '2026-03-01' }))).toBe('saving');
+    expect(flowOf(tx({ type: 'withdrawal', amount: 10, date: '2026-03-01' }))).toBe('saving');
   });
   it('mois sans opération : tout à zéro, taux « — »', () => {
     const s = monthSummary([], '2026-03');

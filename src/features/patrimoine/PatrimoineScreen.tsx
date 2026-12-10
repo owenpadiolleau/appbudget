@@ -5,6 +5,7 @@ import { accountGain, accountGainPct, accountValue, checkingBalance, currentMont
 import { formatEURRound, formatPct, formatSigned } from '../../lib/format';
 import type { AppData } from '../../store/types';
 import { GoalBar } from './GoalBar';
+import { CountUp } from '../../components/ui/CountUp';
 
 interface Props {
   data: AppData;
@@ -75,13 +76,13 @@ export function PatrimoineScreen({ data, onOpenAccount, onAddAccount, onChecking
     );
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="stagger flex flex-col gap-3.5">
       <h1 className="rise px-1 pt-2 text-[24px] font-extrabold tracking-tight">Patrimoine</h1>
 
       <section className="rise flex flex-col gap-4 rounded-card bg-hero p-5 text-hero-ink">
         <div>
           <p className="text-[13px] font-semibold text-hero-muted">Patrimoine net</p>
-          <p className="tabular text-[38px] leading-tight font-extrabold tracking-tight">{formatEURRound(w.total)}</p>
+          <p className="tabular text-[38px] leading-tight font-extrabold tracking-tight"><CountUp value={w.total} format={formatEURRound} /></p>
           {costBasis > 0 && (
             <p className="tabular text-[12px] font-bold text-[#5EE0B5]">
               {formatSigned(w.marketGain)} de plus-value en bourse · {formatPct(w.marketGain / costBasis)}

@@ -13,6 +13,7 @@ import {
   displayName,
   holderTokens,
   merchantKey,
+  similarKey,
   parseAmountText,
   parseCsvStatement,
   parseCsvStatements,
@@ -215,7 +216,27 @@ describe('classement automatique', () => {
   it('pose une question pour les inconnus, avec une supposition', () => {
     expect(categorize(op('Virement Wero de Mme Alice Martin', 20), ctx)).toMatchObject({ category: 'remboursement', confidence: 'ask' });
     expect(categorize(op('Virement Vir Inst de Acme Sas', 1500), ctx)).toMatchObject({ category: 'salaire', confidence: 'ask' });
-    expect(categorize(op('Carte X1234 Chez Bob', -9), ctx)).toMatchObject({ category: 'autres', confidence: 'ask' });
+    expect(categorize(op('Prlv Abonnement Inconnu', -9), ctx)).toMatchObject({ category: 'autres', confidence: 'ask' });
+    expect(categorize(op('Virement Wero vers Alice Martin', -20), ctx)).toMatchObject({ confidence: 'ask' });
+  });
+  it('évite les questions inutiles', () => {
+    // Carte chez un commerçant inconnu : rangé dans « Autres dépenses », sans question.
+    expect(categorize(op('Carte X1234 Chez Bob', -9), ctx)).toMatchObject({ category: 'autres', confidence: 'auto', reason: 'Commerçant inconnu' });
+    // Mots-clés génériques et enseignes courantes.
+    expect(categorize(op('Carte X1234 TISSUS DU LAC LYON 04/07', -28), ctx).category).toBe('achats');
+    expect(categorize(op('Carte X1234 STOKOMANI LYON 04/07', -15), ctx).category).toBe('achats');
+    // Complément de la banque après le libellé (« … - Intermarché »).
+    expect(categorize({ ...op('Carte X1234 INTERM ZORB 12 29/07', -12), details: ['Intermarché'] }, ctx).category).toBe('supermarche');
+    // Motif clair d'un virement reçu, même d'un particulier.
+    expect(categorize({ ...op('Virement VIR INST de ACME', 1500), details: ['Salaire septembre'] }, ctx)).toMatchObject({ category: 'salaire', confidence: 'auto' });
+    // Argent reçu d'une enseigne : remboursement.
+    expect(categorize(op('Virement ENGIE D0000012345678', 25), ctx)).toMatchObject({ category: 'remboursement', confidence: 'auto' });
+  });
+  it('regroupe les libellés coupés différemment par la banque', () => {
+    expect(similarKey('WERO ALICE MARTI', 'WERO ALICE MARTINEZ')).toBe(true);
+    expect(similarKey('WERO ALICE MARTINEZ', 'WERO ALICE DUPONT')).toBe(false);
+    const rules = [{ key: 'WERO ALICE MARTINEZ', direction: 'in' as const, type: 'income' as const, category: 'remboursement' }];
+    expect(categorize(op('Virement VIR INST WERO de MLE ALICE MARTI', 20), { ...ctx, rules }).confidence).toBe('rule');
   });
   it('applique les règles apprises, selon le sens', () => {
     const rules = [{ key: 'WERO ALICE MARTIN', direction: 'in' as const, type: 'income' as const, category: 'remboursement' }];

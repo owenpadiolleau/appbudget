@@ -29,7 +29,7 @@ export function BottomNav({ tab, onTab, onAdd }: Props) {
           active ? 'font-bold text-ink' : 'font-semibold text-muted'
         }`}
       >
-        <Icon size={22} strokeWidth={active ? 2.4 : 2} aria-hidden="true" />
+        <Icon key={active ? 'on' : 'off'} size={22} strokeWidth={active ? 2.4 : 2} className={active ? 'tab-pop' : undefined} aria-hidden="true" />
         {label}
       </button>
     );

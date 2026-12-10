@@ -1,5 +1,5 @@
 import { toCents, transactionsForMonth, monthsInclusive, monthOf, addMonths, checkingEffect, type Transaction, type TxType } from '../finance';
-import { categorize, directionOf, displayName, merchantKey, type CategorizeContext, type Suggestion } from './categorize';
+import { categorize, directionOf, displayName, merchantKey, similarKey, type CategorizeContext, type Suggestion } from './categorize';
 import type { Direction, ParsedStatement, RawOp, Rule } from './types';
 
 export interface ImportItem {
@@ -80,7 +80,8 @@ export function questionsFor(items: readonly ImportItem[]): ImportQuestion[] {
   for (const it of items) {
     if (it.duplicate === 'exact' || it.suggestion.confidence !== 'ask' || !it.suggestion.question) continue;
     const id = `${it.direction}|${it.suggestion.question}|${it.key}`;
-    const g = groups.get(id);
+    // Libellé coupé différemment selon le mois : même question.
+    const g = groups.get(id) ?? [...groups.values()].find((q) => q.direction === it.direction && q.kind === it.suggestion.question && similarKey(q.key, it.key));
     if (g) {
       g.itemIds.push(it.id);
       g.total += Math.abs(it.op.amount);

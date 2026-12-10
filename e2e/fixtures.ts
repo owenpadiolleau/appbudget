@@ -64,7 +64,7 @@ export const courantPdf = () =>
     [[19, '08.11'], [50, '08.11'], [79, 'Carte'], [117, 'X1234 Boulangerie Du Coin'], debit('8,20')],
     [[19, '10.11'], [50, '10.11'], [79, 'Virement'], [123, 'Web M. Dupont Jean'], debit('200,00')],
     [[19, '12.11'], [50, '12.11'], [79, 'Virement'], [123, 'Wero de Mme Alice Martin'], credit('15,00')],
-    [[19, '15.11'], [50, '15.11'], [79, 'Carte'], [117, 'X1234 Zorblux Gadgets'], debit('45,00')],
+    [[19, '15.11'], [50, '15.11'], [79, 'Prlv'], [114, 'Zorblux Gadgets'], debit('45,00')],
     [[289, 'Total des opérations'], debit('335,59'), credit('1 515,00')],
     [[198, 'Nouveau solde créditeur au 26.11.2026'], credit('1 279,41')],
     [[271, 'Page 1 / 1']],

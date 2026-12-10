@@ -33,7 +33,7 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
   const ruleTarget = (id: string | undefined) => data?.accounts.find((a) => a.id === id)?.name;
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="stagger flex flex-col gap-3.5">
       <h1 className="rise px-1 pt-2 text-[24px] font-extrabold tracking-tight">Réglages</h1>
       {/* Sur ordi : les réglages en deux colonnes. */}
       <div className="flex flex-col gap-3.5 lg:block lg:columns-2 lg:gap-5 lg:[&>*]:mb-5 lg:[&>*]:w-full lg:[&>*]:break-inside-avoid">

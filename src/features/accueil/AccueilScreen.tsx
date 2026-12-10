@@ -30,6 +30,7 @@ import { Avatar } from '../profils/Avatar';
 import { activeProfile, firstName } from '../../store/profiles';
 import { useApp } from '../../store/useApp';
 import { backupDue } from '../../store/backup';
+import { CountUp } from '../../components/ui/CountUp';
 
 interface Props {
   data: AppData;
@@ -117,7 +118,7 @@ export function AccueilScreen({ data, onNavigate, onAdd, onImport, onOpenTx, onO
   }
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="stagger flex flex-col gap-3.5">
       <header className="rise flex items-end justify-between px-1 pt-2">
         <div>
           <p className="text-[13px] font-medium text-muted">{inProgress ? 'Mois en cours' : 'Bilan du mois'}</p>
@@ -170,7 +171,7 @@ export function AccueilScreen({ data, onNavigate, onAdd, onImport, onOpenTx, onO
         <span className="text-[13px] font-semibold text-hero-muted">
           {inProgress ? `Dépensé depuis le 1er ${monthName(month)}` : `Dépensé en ${monthName(month)}`}
         </span>
-        <span className="tabular text-[40px] leading-none font-extrabold tracking-tight">{formatEURRound(s.expenses)}</span>
+        <span className="tabular text-[40px] leading-none font-extrabold tracking-tight"><CountUp value={s.expenses} format={formatEURRound} /></span>
         <div className="flex flex-wrap items-center gap-2">
           {vsPrev !== null && (
             <DeltaPill value={vsPrev} suffix={inProgress ? `vs même date ${ofMonth(prev)}` : `vs ${monthName(prev)}`} onDark />
@@ -269,7 +270,7 @@ export function AccueilScreen({ data, onNavigate, onAdd, onImport, onOpenTx, onO
                         </div>
                         <div className="mt-1 flex items-center gap-2">
                           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-                            <div className="h-full rounded-full" style={{ width: `${(c.amount / Math.max(s.expenses, c.amount)) * 100}%`, background: color }} />
+                            <div className="grow-x h-full rounded-full" style={{ width: `${(c.amount / Math.max(s.expenses, c.amount)) * 100}%`, background: color }} />
                           </div>
                           {c.previous > 0 && Math.abs(diff) >= 1 && (
                             <span
