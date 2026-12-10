@@ -10,6 +10,7 @@ import { activeProfile } from '../../store/profiles';
 import { Avatar } from '../profils/Avatar';
 import { BackupPanel } from './BackupPanel';
 import { IncomeShiftCard } from './IncomeShiftCard';
+import { LockCard } from './LockCard';
 
 const THEMES = [
   { id: 'light', label: 'Clair' },
@@ -34,6 +35,8 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
   return (
     <div className="flex flex-col gap-3.5">
       <h1 className="rise px-1 pt-2 text-[24px] font-extrabold tracking-tight">Compte</h1>
+      {/* Sur ordi : les réglages en deux colonnes. */}
+      <div className="flex flex-col gap-3.5 lg:block lg:columns-2 lg:gap-5 lg:[&>*]:mb-5 lg:[&>*]:w-full lg:[&>*]:break-inside-avoid">
 
       <button type="button" onClick={onProfiles} className="press rise text-left">
         <Card className="flex items-center gap-3.5 p-5">
@@ -41,7 +44,7 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-extrabold">{profile.name}</span>
             <span className="block text-[12px] text-muted">
-              {profileIndex.profiles.length > 1 ? `${profileIndex.profiles.length} profils sur cet appareil · changer` : 'Renommer, ou ajouter un profil (ex. ta copine)'}
+              {profileIndex.profiles.length > 1 ? `${profileIndex.profiles.length} profils sur cet appareil · changer` : 'Changer le prénom, l’avatar, ou ajouter un profil'}
             </span>
           </span>
           <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
@@ -103,6 +106,7 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
         </Card>
       )}
 
+      <LockCard />
       {data && data.mode !== 'demo' && <IncomeShiftCard data={data} />}
 
       <Card className="rise flex flex-col gap-3 p-5">
@@ -173,6 +177,11 @@ export function CompteScreen({ onImport, onProfiles }: { onImport: () => void; o
           </button>
         )}
       </Card>
+      </div>
+      <p className="px-1 pb-2 text-center text-[12px] text-muted">
+        Dernière mise à jour de l'app le{' '}
+        {new Date(__BUILD_TIME__).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ')}
+      </p>
     </div>
   );
 }

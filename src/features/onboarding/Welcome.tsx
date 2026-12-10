@@ -1,17 +1,21 @@
 import { ArrowLeft, ArrowRight, FileUp, Keyboard, Plus, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { keypadValue } from '../../lib/keypad';
-import { PROFILE_EMOJIS, PROFILE_TONES, activeProfile, isFreshIndex } from '../../store/profiles';
+import { PROFILE_EMOJIS, PROFILE_TONES, activeProfile, isFreshIndex, type ProfileLook } from '../../store/profiles';
+import { LookPicker } from '../profils/LookPicker';
+import { RestoreFlow } from '../compte/RestoreFlow';
+import type { BackupContent } from '../../store/backup';
+import { formatDay } from '../../lib/dates';
 import { useApp } from '../../store/useApp';
 import { Avatar } from '../profils/Avatar';
 import { ProfileSheet } from '../profils/ProfileSheet';
 
 interface Person {
   name: string;
-  emoji: string;
+  look: ProfileLook;
 }
 
-type Step = 'hello' | 'who' | 'pick' | 'start' | 'balance';
+type Step = 'hello' | 'who' | 'pick' | 'start' | 'balance' | 'restore';
 
 /**
  * Premier lancement : bienvenue → qui utilise l'app (profils avec avatar) → comment démarrer.
@@ -21,19 +25,21 @@ export function Welcome({ onImport }: { onImport: () => void }) {
   const index = useApp((s) => s.profiles);
   const start = useApp((s) => s.start);
   const setupProfiles = useApp((s) => s.setupProfiles);
+  const restoreBackup = useApp((s) => s.restoreBackup);
+  const [backup, setBackup] = useState<BackupContent | null>(null);
   const fresh = isFreshIndex(index);
   const profile = activeProfile(index);
   const [step, setStep] = useState<Step>(fresh ? 'hello' : 'start');
   // Le parcours complet n'est montré qu'au premier lancement : on garde l'info pour l'indicateur d'étapes.
   const [fullFlow] = useState(fresh);
-  const [people, setPeople] = useState<Person[]>([{ name: '', emoji: PROFILE_EMOJIS[0] }]);
+  const [people, setPeople] = useState<Person[]>([{ name: '', look: { emoji: PROFILE_EMOJIS[0] } }]);
   const [balance, setBalance] = useState('');
   const [showProfiles, setShowProfiles] = useState(false);
 
   const valid = people.filter((p) => p.name.trim());
   const setPerson = (i: number, patch: Partial<Person>) => setPeople((all) => all.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const createProfiles = async (activeIndex: number) => {
-    await setupProfiles(valid, activeIndex);
+    await setupProfiles(valid.map((p) => ({ name: p.name, ...p.look })), activeIndex);
     setStep('start');
   };
 
@@ -63,13 +69,18 @@ export function Welcome({ onImport }: { onImport: () => void }) {
               Importe tes relevés, vois où part ton argent chaque mois et suis tes livrets et ton PEA. Tout reste sur ton appareil, rien n'est envoyé.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setStep('who')}
-            className="press rise flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-bold text-white"
-          >
-            C'est parti <ArrowRight size={18} aria-hidden="true" />
-          </button>
+          <div className="rise flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => setStep('who')}
+              className="press flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-bold text-white"
+            >
+              C'est parti <ArrowRight size={18} aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => setStep('restore')} className="press min-h-12 text-[14px] font-bold text-muted">
+              J'ai déjà une sauvegarde
+            </button>
+          </div>
         </div>
       )}
 
@@ -93,13 +104,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
             {people.map((p, i) => (
               <div key={i} className="rise flex flex-col gap-3 rounded-card bg-surface p-4 shadow-card">
                 <div className="flex items-center gap-3">
-                  <span
-                    className="flex size-14 shrink-0 items-center justify-center rounded-full text-[28px]"
-                    style={{ background: `color-mix(in srgb, var(--tone-${PROFILE_TONES[i % PROFILE_TONES.length]}) 16%, var(--surface))` }}
-                    aria-hidden="true"
-                  >
-                    {p.emoji}
-                  </span>
+                  <Avatar profile={{ name: p.name || '?', tone: PROFILE_TONES[i % PROFILE_TONES.length]!, ...p.look }} size={56} />
                   <input
                     value={p.name}
                     onChange={(e) => setPerson(i, { name: e.target.value })}
@@ -120,30 +125,16 @@ export function Welcome({ onImport }: { onImport: () => void }) {
                     </button>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Avatar">
-                  {PROFILE_EMOJIS.map((e) => (
-                    <button
-                      key={e}
-                      type="button"
-                      role="radio"
-                      aria-checked={p.emoji === e}
-                      aria-label={`Avatar ${e}`}
-                      onClick={() => setPerson(i, { emoji: e })}
-                      className={`press flex size-10 items-center justify-center rounded-full text-[20px] ${p.emoji === e ? 'bg-selected' : 'bg-surface-2'}`}
-                    >
-                      {e}
-                    </button>
-                  ))}
-                </div>
+                <LookPicker look={p.look} onChange={(look) => setPerson(i, { look })} />
               </div>
             ))}
             {people.length < 6 && (
               <button
                 type="button"
-                onClick={() => setPeople((all) => [...all, { name: '', emoji: PROFILE_EMOJIS[all.length % PROFILE_EMOJIS.length]! }])}
+                onClick={() => setPeople((all) => [...all, { name: '', look: { emoji: PROFILE_EMOJIS[all.length % PROFILE_EMOJIS.length]! } }])}
                 className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line text-[14px] font-bold text-muted"
               >
-                <Plus size={18} aria-hidden="true" /> Ajouter quelqu'un (ta copine, ton coloc…)
+                <Plus size={18} aria-hidden="true" /> Ajouter quelqu'un (conjoint, coloc, enfant…)
               </button>
             )}
           </div>
@@ -173,12 +164,7 @@ export function Welcome({ onImport }: { onImport: () => void }) {
                 onClick={() => void createProfiles(i)}
                 className="press rise flex flex-col items-center gap-2 rounded-card bg-surface p-5 shadow-card"
               >
-                <span
-                  className="flex size-20 items-center justify-center rounded-full text-[40px]"
-                  style={{ background: `color-mix(in srgb, var(--tone-${PROFILE_TONES[i % PROFILE_TONES.length]}) 16%, var(--surface))` }}
-                >
-                  {p.emoji}
-                </span>
+                <Avatar profile={{ name: p.name, tone: PROFILE_TONES[i % PROFILE_TONES.length]!, ...p.look }} size={80} />
                 <span className="text-[16px] font-extrabold">{p.name.trim()}</span>
               </button>
             ))}
@@ -245,6 +231,46 @@ export function Welcome({ onImport }: { onImport: () => void }) {
             C'est parti
           </button>
         </form>
+      )}
+
+      {step === 'restore' && (
+        <div className="flex flex-1 flex-col gap-5">
+          <BackButton
+            onClick={() => {
+              setBackup(null);
+              setStep('hello');
+            }}
+          />
+          {backup === null ? (
+            <>
+              <div className="rise flex flex-col gap-1.5">
+                <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">Retrouve tes données</h1>
+                <p className="text-[14px] text-muted">
+                  Choisis le fichier de sauvegarde créé depuis Compte (dans iCloud Drive, Google Drive, Fichiers, tes e-mails…). S'il est protégé, on te demandera son mot de passe.
+                </p>
+              </div>
+              <RestoreFlow onContent={setBackup} />
+            </>
+          ) : (
+            <div className="rise flex flex-1 flex-col items-center gap-4 pt-6 text-center">
+              <Avatar profile={{ name: backup.profile?.name ?? 'Moi', tone: PROFILE_TONES[0], emoji: backup.profile?.emoji ?? PROFILE_EMOJIS[0], photo: backup.profile?.photo }} size={96} />
+              <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">
+                {backup.profile ? `Re-bonjour ${backup.profile.name} !` : 'Sauvegarde trouvée'}
+              </h1>
+              <p className="text-[14px] text-muted">
+                {backup.data.transactions.length} opérations et {backup.data.accounts.length} comptes
+                {backup.data.lastBackupAt ? `, sauvegardés le ${formatDay(backup.data.lastBackupAt.slice(0, 10)).replace(/\.$/, '')}` : ''}.
+              </p>
+              <button
+                type="button"
+                onClick={() => void restoreBackup(backup, false)}
+                className="press mt-auto flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[16px] font-bold text-white"
+              >
+                Tout récupérer <ArrowRight size={18} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
       )}
 
       {showProfiles && <ProfileSheet onClose={() => setShowProfiles(false)} />}

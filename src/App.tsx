@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BottomNav, type Tab } from './components/BottomNav';
+import { SideNav } from './components/SideNav';
 import { Toast, type ToastState } from './components/ui/Toast';
 import { AccueilScreen } from './features/accueil/AccueilScreen';
 import { BudgetScreen } from './features/budget/BudgetScreen';
@@ -8,7 +9,8 @@ import { CompteScreen } from './features/compte/CompteScreen';
 import { ImportSheet } from './features/import/ImportSheet';
 import { Welcome } from './features/onboarding/Welcome';
 import { ProfileGate } from './features/onboarding/ProfileGate';
-import { isFreshIndex } from './store/profiles';
+import { activeProfile, isFreshIndex } from './store/profiles';
+import { LockScreen } from './features/onboarding/LockScreen';
 import { ProfileSheet } from './features/profils/ProfileSheet';
 import { AccountDetailSheet } from './features/patrimoine/AccountDetailSheet';
 import { AccountFormSheet } from './features/patrimoine/AccountFormSheet';
@@ -45,6 +47,8 @@ export function App() {
   const data = useApp((s) => s.data);
   const profiles = useApp((s) => s.profiles);
   const picked = useApp((s) => s.picked);
+  const unlocked = useApp((s) => s.unlocked);
+  const relock = useApp((s) => s.relock);
   const hydrate = useApp((s) => s.hydrate);
   const add = useApp((s) => s.add);
   const remove = useApp((s) => s.remove);
@@ -74,6 +78,17 @@ export function App() {
     // Le mois choisi par l'import ne sert qu'une fois.
     if (tab !== 'budget') setBudgetMonth(undefined);
   }, [tab]);
+
+  // Comme une appli bancaire : après plus d'une minute hors de l'app, on redemande le code.
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 60_000) relock();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [relock]);
 
   // Sur ordi : un relevé glissé n'importe où dans l'app ouvre l'import.
   const ready = Boolean(data);
@@ -112,8 +127,11 @@ export function App() {
 
   if (data === undefined) return null; // chargement (quelques millisecondes)
   // Premier lancement (ou remise à zéro) : création des profils, même si des données existent déjà.
-  if (data === null || isFreshIndex(profiles)) return <Welcome onImport={() => setPanel({ kind: 'import' })} />;
+  if (isFreshIndex(profiles)) return <Welcome onImport={() => setPanel({ kind: 'import' })} />;
+  // Ouverture de l'app : qui est là ? puis code / Face ID si le profil est verrouillé.
   if (profiles.profiles.length > 1 && !picked) return <ProfileGate />;
+  if (activeProfile(profiles).lock && !unlocked.includes(profiles.activeId)) return <LockScreen />;
+  if (data === null) return <Welcome onImport={() => setPanel({ kind: 'import' })} />;
 
   const accountOf = (id: string) => data.accounts.find((a) => a.id === id);
 
@@ -126,12 +144,17 @@ export function App() {
   };
 
   return (
-    <div className="mx-auto min-h-full max-w-md px-4 pb-32" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <main key={`${activeProfileId}-${tab}`}>
+    <div
+      className="mx-auto min-h-full max-w-md px-4 pb-32 lg:max-w-none lg:pr-10 lg:pb-12 lg:pl-[288px]"
+      style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}
+    >
+      <SideNav tab={tab} onTab={setTab} onAdd={() => setPanel({ kind: 'menu' })} onProfiles={() => setPanel({ kind: 'profiles' })} />
+      <main key={`${activeProfileId}-${tab}`} className="lg:mx-auto lg:max-w-5xl lg:pt-4">
         {tab === 'accueil' && <AccueilScreen
             data={data}
             onNavigate={setTab}
             onAdd={openAdd}
+            onImport={() => setPanel({ kind: 'import' })}
             onOpenTx={openTx}
             onProfiles={() => setPanel({ kind: 'profiles' })}
             onOpenBudget={(m) => {

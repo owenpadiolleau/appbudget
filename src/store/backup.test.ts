@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupDue, backupFileName, encryptBackup, isEncryptedBackup, parseBackup, readBackup, serializeBackup } from './backup';
+import { backupDue, backupFileName, encryptBackup, isEncryptedBackup, parseBackup, readBackup, readBackupContent, serializeBackup } from './backup';
 import { emptyData } from './types';
 
 describe('sauvegarde', () => {
@@ -33,5 +33,17 @@ describe('sauvegarde', () => {
   });
   it('nomme le fichier avec la date', () => {
     expect(backupFileName(new Date('2026-12-10T12:00:00Z'))).toBe('budget-sauvegarde-2026-12-10.json');
+  });
+  it('emporte le prénom et l’avatar du profil, même chiffré', async () => {
+    const profile = { name: 'Maya', emoji: '🐼', photo: 'data:image/jpeg;base64,AAA' };
+    expect(await readBackupContent(serializeBackup(data, new Date(), profile))).toEqual({ data, profile });
+    const text = await encryptBackup(data, 'secret123', new Date(), profile);
+    expect(text).not.toContain('Maya');
+    expect(await readBackupContent(text, 'secret123')).toEqual({ data, profile });
+    // anciennes sauvegardes chiffrées (données seules)
+    expect(await readBackupContent(await encryptBackup(data, 'secret123'), 'secret123')).toEqual({ data });
+  });
+  it('nomme le fichier avec le prénom', () => {
+    expect(backupFileName(new Date('2026-12-10T10:00:00Z'), 'Chloé B.')).toBe('budget-chloe-b-sauvegarde-2026-12-10.json');
   });
 });

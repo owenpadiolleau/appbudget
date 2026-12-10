@@ -122,10 +122,10 @@ export function PatrimoineScreen({ data, onOpenAccount, onAddAccount, onChecking
           <p className="text-[13px] text-muted">Livret A, PEA, assurance-vie… pour voir tout ton argent au même endroit.</p>
         </Card>
       ) : (
-        <>
+        <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
           {group('Épargne de précaution', precaution)}
           {group('Investissements', invest)}
-        </>
+        </div>
       )}
 
       <div className="rise grid grid-cols-2 gap-2">

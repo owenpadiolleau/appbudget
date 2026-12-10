@@ -35,6 +35,7 @@ interface Props {
   data: AppData;
   onNavigate: (t: Tab) => void;
   onAdd: () => void;
+  onImport: () => void;
   onOpenTx: (tx: Transaction) => void;
   onProfiles: () => void;
   /** Ouvre Budget sur un mois donné. */
@@ -62,7 +63,7 @@ function DeltaPill({ value, suffix, onDark = false }: { value: number; suffix: s
   );
 }
 
-export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx, onOpenBudget, onProfiles }: Props) {
+export function AccueilScreen({ data, onNavigate, onAdd, onImport, onOpenTx, onOpenBudget, onProfiles }: Props) {
   const profileIndex = useApp((st) => st.profiles);
   const profile = activeProfile(profileIndex);
   const { transactions, accounts, checkingStartBalance } = data;
@@ -161,6 +162,9 @@ export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx, onOpenBudget,
         <MonthSwitcher month={month} max={now} onChange={setMonth} />
       </div>
 
+      {/* Sur ordi : deux colonnes (le bilan à gauche, le détail à droite). Sur téléphone : une seule pile. */}
+      <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
+      <div className="flex flex-col gap-3.5 max-lg:contents">
       {/* Combien j'ai dépensé, et est-ce plus ou moins que d'habitude ? */}
       <section className="rise flex flex-col gap-3 rounded-card bg-hero p-5 text-hero-ink">
         <span className="text-[13px] font-semibold text-hero-muted">
@@ -199,7 +203,7 @@ export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx, onOpenBudget,
             <button type="button" onClick={onAdd} className="press min-h-10 rounded-full bg-accent px-4 text-[13px] font-bold text-white">
               Ajouter
             </button>
-            <button type="button" onClick={() => onNavigate('compte')} className="press min-h-10 rounded-full bg-surface-2 px-4 text-[13px] font-bold">
+            <button type="button" onClick={onImport} className="press min-h-10 rounded-full bg-surface-2 px-4 text-[13px] font-bold">
               Importer un relevé
             </button>
           </div>
@@ -226,7 +230,13 @@ export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx, onOpenBudget,
               </ul>
             </Card>
           )}
+        </>
+      )}
+      </div>
 
+      <div className="flex flex-col gap-3.5 max-lg:contents">
+      {!empty && (
+        <>
           {top.length > 0 && (
             <Card className="rise flex flex-col gap-1 px-5 pt-4 pb-2">
               <div className="flex items-center justify-between">
@@ -331,6 +341,8 @@ export function AccueilScreen({ data, onNavigate, onAdd, onOpenTx, onOpenBudget,
           </span>
         </div>
       </button>
+      </div>
+      </div>
     </div>
   );
 }

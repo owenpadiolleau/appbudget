@@ -439,7 +439,7 @@ function Review({
           </span>
           <p className="text-[13px] font-semibold text-muted">Une dernière question</p>
           <h2 className="text-[20px] font-extrabold">
-            {what} arrive{pay.suggestion.category === 'salaire' ? '' : 'nt'} le {formatDay(pay.op.date)}.
+            {what} arrive{pay.suggestion.category === 'salaire' ? '' : 'nt'} le {formatDay(pay.op.date).replace(/\.$/, '')}.
           </h2>
           <p className="text-[14px]">Cet argent sert à payer quel mois ?</p>
           <p className="tabular text-[13px] text-muted">
@@ -594,6 +594,11 @@ function Review({
       )}
       <h2 className="text-center text-[18px] font-extrabold">Vérifie avant d'importer</h2>
       <CheckBanner statement={statement} />
+      {items.length > 0 && items.every((it) => it.duplicate === 'exact') && (
+        <p className="flex gap-2 rounded-2xl bg-surface-2 p-3 text-[13px] font-semibold">
+          <Check size={18} className="shrink-0 text-income" aria-hidden="true" /> Ce relevé est déjà importé : toutes ses opérations sont dans l'app.
+        </p>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl bg-surface-2 p-3">

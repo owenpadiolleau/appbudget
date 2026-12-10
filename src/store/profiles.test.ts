@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeProfile, addProfile, dataKey, defaultIndex, isFreshIndex, removeProfile, renameProfile, setupProfiles, switchProfile, updateProfile } from './profiles';
+import { activeProfile, addProfile, dataKey, defaultIndex, firstEmoji, isFreshIndex, removeProfile, renameProfile, setupProfiles, switchProfile, updateProfile } from './profiles';
 
 describe('profils', () => {
   it('garde la clé historique pour le premier profil', () => {
@@ -37,5 +37,17 @@ describe('parcours de départ', () => {
   it('change l’avatar sans perdre le nom', () => {
     const i = updateProfile(defaultIndex(), 'default', { emoji: '🐻', name: '  ' });
     expect(activeProfile(i)).toMatchObject({ name: 'Moi', emoji: '🐻' });
+  });
+  it('garde une photo, la retire, et accepte n’importe quel emoji', () => {
+    let i = addProfile(defaultIndex(), 'Maya', 'm', { photo: 'data:image/jpeg;base64,xx', emoji: '🐼' });
+    expect(i.profiles[1]).toMatchObject({ photo: 'data:image/jpeg;base64,xx', emoji: '🐼' });
+    i = updateProfile(i, 'm', { photo: undefined });
+    expect(i.profiles[1]!.photo).toBeUndefined();
+    expect('photo' in i.profiles[1]!).toBe(false);
+    expect(i.profiles[1]!.emoji).toBe('🐼');
+    expect(firstEmoji('  🧑‍🚀 salut')).toBe('🧑‍🚀');
+    expect(firstEmoji('🇫🇷')).toBe('🇫🇷');
+    expect(firstEmoji('abc')).toBeUndefined();
+    expect(isFreshIndex({ ...defaultIndex(), profiles: [{ ...defaultIndex().profiles[0]!, photo: 'x' }] })).toBe(false);
   });
 });

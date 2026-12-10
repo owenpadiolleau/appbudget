@@ -115,6 +115,7 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 8. Livret A et PEA analysés : historique, versé / retiré / investi / intérêts du mois, investi par ligne ✅
 9. Profils d'utilisateurs sur le même appareil (choix d'Owen) ✅ ; plus tard : vue Couple
 10. App installable et sauvegarde JSON ✅ ; plus tard : assistant IA pour classer les opérations
+12. Interface ordi (barre latérale, 2 colonnes, fenêtres centrées), avatar photo ou emoji libre, verrouillage code + biométrie, restauration dès l'accueil, tests de bout en bout ✅
 11. Accueil de départ avec création des profils, sauvegarde chiffrée, mois du salaire, Budget ouvert sur le mois précédent ✅
 
 ## Profils (`src/store/profiles.ts`)
@@ -135,9 +136,29 @@ Barre d'onglets : Accueil · Budget · (+) · Patrimoine · Compte.
 - Virement à son nom dans le relevé courant : retrouvé dans l'historique d'un livret (même montant, ±3 jours) → compte deviné sans question.
 - Retrait d'épargne = type `withdrawal`. Remboursements = catégorie `remboursement`, déduits des dépenses.
 
+## Pour tout le monde (principe)
+
+L'app doit marcher pour n'importe qui, sur n'importe quel téléphone (iPhone, Android) et n'importe quel ordi. Rien de propre à Owen dans le code ou les textes.
+
+## Interface ordi
+
+Dès 1024 px : barre latérale (Ajouter, onglets, profil), écrans sur deux colonnes, feuilles affichées en fenêtres centrées. Sur téléphone : barre du bas et tiroirs.
+
+## Verrouillage (`src/lib/lock.ts`)
+
+- Code à 4 chiffres par profil (PBKDF2, jamais en clair), demandé à l'ouverture et après plus d'une minute hors de l'app.
+- Biométrie en option (Face ID / Touch ID / empreinte / Windows Hello) via une passkey WebAuthn de l'appareil, sans serveur : à réactiver sur chaque nouvel appareil. Le code reste le secours.
+- Code oublié : impossible à récupérer ; effacer le profil puis restaurer une sauvegarde.
+- C'est un verrou d'écran : les données ne sont pas chiffrées sur l'appareil.
+
+## Tests de bout en bout (`e2e/`, Playwright)
+
+`npm run test:e2e` : parcours complets sur téléphone et sur ordi (démarrage, profils, import de faux relevés PDF générés, saisie, sauvegarde/restauration, verrouillage, mise en page). Lancés en CI à chaque PR.
+
 ## Sauvegarde (`src/store/backup.ts`)
 
 - Fichier JSON, chiffré si mot de passe (PBKDF2 250 000 itérations + AES-GCM 256, dans le navigateur). Aucun serveur : le fichier part où l'utilisateur veut (Partager → iCloud, Drive, Fichiers). Mot de passe perdu = sauvegarde illisible.
+- Le fichier emporte le prénom et l'avatar du profil (jamais le code). Nouvel appareil : écran de bienvenue → « J'ai déjà une sauvegarde ». Autre profil sur le même appareil : Profils → « Ajouter depuis une sauvegarde ».
 - Rappel sur l'accueil si jamais sauvegardé ou plus de 30 jours (dès 10 opérations).
 
 ## Backlog (plus tard)
