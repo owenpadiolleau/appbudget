@@ -35,7 +35,7 @@ export function TxDetailSheet({ tx, targetName, onClose, onEdit, onDelete }: Pro
           <Icon size={24} aria-hidden="true" />
         </span>
         <span className="text-[15px] font-bold">{tx.name}</span>
-        <span className="tabular font-display text-[40px] leading-tight font-extrabold tracking-tight" style={{ color }}>
+        <span className="tabular text-[40px] leading-tight font-extrabold tracking-tight" style={{ color }}>
           {formatSigned(signed)}
         </span>
       </div>
