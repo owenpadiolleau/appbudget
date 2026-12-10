@@ -1,7 +1,7 @@
 import { CircleDashed, Repeat } from 'lucide-react';
 import { findCategory } from '../../data/categories';
 import { formatDay } from '../../lib/dates';
-import type { Transaction } from '../../lib/finance';
+import { checkingEffect, type Transaction } from '../../lib/finance';
 import { formatSigned } from '../../lib/format';
 
 const toneVar = (tone: string) => (tone === 'income' ? 'var(--income)' : tone === 'saving' ? 'var(--saving)' : `var(--tone-${tone})`);
@@ -18,8 +18,9 @@ export function TxRow({ tx, onClick, hideDate = false }: Props) {
   const found = findCategory(tx.category);
   const Icon = found?.category.icon ?? CircleDashed;
   const color = toneVar(found?.tone ?? 'blue');
-  const signed = tx.type === 'income' ? tx.amount : -tx.amount;
-  const amountColor = tx.type === 'income' ? 'text-income' : tx.type === 'saving' ? 'text-saving' : 'text-ink';
+  const signed = checkingEffect(tx);
+  const amountColor =
+    tx.type === 'income' ? 'text-income' : tx.type === 'saving' || tx.type === 'withdrawal' ? 'text-saving' : 'text-ink';
 
   const content = (
     <>

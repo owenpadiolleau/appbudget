@@ -21,6 +21,8 @@ const MODES: { id: TxType; label: string; color: string }[] = [
   { id: 'income', label: 'Revenu', color: 'var(--income)' },
   { id: 'saving', label: 'Épargne', color: 'var(--saving)' },
 ];
+/** En mode Épargne : verser (vers le compte) ou retirer (vers le compte courant). */
+const isSavingMode = (m: TxType) => m === 'saving' || m === 'withdrawal';
 
 const DEFAULT_RECENTS = ['supermarche', 'restaurants', 'carburant', 'sorties'];
 const KEYS: Key[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'back'];
@@ -56,7 +58,7 @@ export function QuickEntrySheet({ onClose, onSaved, editing }: Props) {
   pressRef.current = press;
 
   const value = keypadValue(amount);
-  const modeColor = MODES.find((m) => m.id === mode)?.color ?? 'var(--ink)';
+  const modeColor = isSavingMode(mode) ? 'var(--saving)' : (MODES.find((m) => m.id === mode)?.color ?? 'var(--ink)');
 
   // Sur ordi : chiffres, virgule, retour arrière et Échap au clavier physique.
   useEffect(() => {
@@ -84,7 +86,7 @@ export function QuickEntrySheet({ onClose, onSaved, editing }: Props) {
       category,
       amount: value,
       date,
-      ...(recurring && mode !== 'saving' ? { recurring: true } : {}),
+      ...(recurring && !isSavingMode(mode) ? { recurring: true } : {}),
       ...(targetAccountId ? { targetAccountId } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
     };
@@ -131,9 +133,9 @@ export function QuickEntrySheet({ onClose, onSaved, editing }: Props) {
                 setMode(m.id);
                 setShowAll(false);
               }}
-              aria-pressed={mode === m.id}
+              aria-pressed={mode === m.id || (m.id === 'saving' && isSavingMode(mode))}
               className={`press min-h-10 rounded-full px-4 text-[13px] ${
-                mode === m.id ? 'bg-selected font-bold text-selected-ink' : 'bg-surface-2 font-semibold text-muted'
+                mode === m.id || (m.id === 'saving' && isSavingMode(mode)) ? 'bg-selected font-bold text-selected-ink' : 'bg-surface-2 font-semibold text-muted'
               }`}
             >
               {m.label}
@@ -169,7 +171,7 @@ export function QuickEntrySheet({ onClose, onSaved, editing }: Props) {
                 aria-label="Choisir une date"
               />
             </label>
-            {mode !== 'saving' && (
+            {!isSavingMode(mode) && (
               <button type="button" className={chip(recurring)} onClick={() => setRecurring((r) => !r)} aria-pressed={recurring}>
                 <Repeat size={14} aria-hidden="true" />
                 Chaque mois
@@ -242,7 +244,22 @@ export function QuickEntrySheet({ onClose, onSaved, editing }: Props) {
             </div>
           )}
 
-          {mode === 'saving' &&
+          {isSavingMode(mode) && savingTargets.length > 0 && (
+            <div className="mb-2 flex gap-1.5">
+              {(['saving', 'withdrawal'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMode(m)}
+                  aria-pressed={mode === m}
+                  className={`press min-h-8 rounded-full px-3 text-[12px] font-bold ${mode === m ? 'bg-saving text-white' : 'bg-surface-2 text-muted'}`}
+                >
+                  {m === 'saving' ? 'Mettre de côté' : 'Reprendre de l’épargne'}
+                </button>
+              ))}
+            </div>
+          )}
+          {isSavingMode(mode) &&
             (savingTargets.length > 0 ? (
               <div className="grid grid-cols-4 gap-2">
                 {savingTargets.map((a) => (
@@ -252,13 +269,13 @@ export function QuickEntrySheet({ onClose, onSaved, editing }: Props) {
                     label={a.name}
                     sub={formatEURRound(accountValue(a))}
                     color={a.kind === 'precaution' ? 'var(--precaution)' : 'var(--saving)'}
-                    onClick={() => save('epargne', `Vers ${a.name}`, a.id)}
+                    onClick={() => save('epargne', `${mode === 'withdrawal' ? 'Depuis' : 'Vers'} ${a.name}`, a.id)}
                   />
                 ))}
               </div>
             ) : (
               <p className="rounded-2xl bg-surface-2 p-4 text-center text-[13px] text-muted">
-                Ajoute d'abord un livret ou un PEA. L'onglet Patrimoine arrive à l'étape 4.
+                Ajoute d'abord un livret ou un PEA dans l'onglet Patrimoine.
               </p>
             ))}
         </div>

@@ -5,18 +5,35 @@ import { AccueilScreen } from './features/accueil/AccueilScreen';
 import { BudgetScreen } from './features/budget/BudgetScreen';
 import { TxDetailSheet } from './features/budget/TxDetailSheet';
 import { CompteScreen } from './features/compte/CompteScreen';
+import { ImportSheet } from './features/import/ImportSheet';
 import { Welcome } from './features/onboarding/Welcome';
+import { AccountDetailSheet } from './features/patrimoine/AccountDetailSheet';
+import { AccountFormSheet } from './features/patrimoine/AccountFormSheet';
+import { CheckingSheet } from './features/patrimoine/CheckingSheet';
+import { PatrimoineScreen } from './features/patrimoine/PatrimoineScreen';
 import { QuickEntrySheet } from './features/saisie/QuickEntrySheet';
-import { Soon } from './features/Soon';
 import { applyTheme, watchSystemTheme } from './lib/theme';
-import type { Transaction } from './lib/finance';
-import { findStored } from './store/actions';
+import { checkingBalance, currentMonth, type Transaction } from './lib/finance';
+import { addAccount, findStored, removeAccount, replaceAccount, setCheckingBalance } from './store/actions';
 import { useApp } from './store/useApp';
 
-const SAVED_LABEL = { expense: 'Dépense ajoutée', income: 'Revenu ajouté', saving: 'Épargne ajoutée' } as const;
+const SAVED_LABEL = {
+  expense: 'Dépense ajoutée',
+  income: 'Revenu ajouté',
+  saving: 'Épargne ajoutée',
+  withdrawal: 'Retrait ajouté',
+} as const;
 
 /** Feuille ouverte : saisie, détail d'une opération (instance affichée) ou modification (opération stockée). */
-type Panel = { kind: 'add' } | { kind: 'detail'; tx: Transaction } | { kind: 'edit'; tx: Transaction } | null;
+type Panel =
+  | { kind: 'add' }
+  | { kind: 'detail'; tx: Transaction }
+  | { kind: 'edit'; tx: Transaction }
+  | { kind: 'account'; id: string }
+  | { kind: 'accountForm'; id?: string }
+  | { kind: 'checking' }
+  | { kind: 'import' }
+  | null;
 
 export function App() {
   const data = useApp((s) => s.data);
@@ -24,6 +41,7 @@ export function App() {
   const add = useApp((s) => s.add);
   const remove = useApp((s) => s.remove);
   const update = useApp((s) => s.update);
+  const apply = useApp((s) => s.apply);
   const [tab, setTab] = useState<Tab>('accueil');
   const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -60,6 +78,8 @@ export function App() {
   if (data === undefined) return null; // chargement (quelques millisecondes)
   if (data === null) return <Welcome />;
 
+  const accountOf = (id: string) => data.accounts.find((a) => a.id === id);
+
   const deleteTx = (shown: Transaction) => {
     const stored = findStored(data, shown.id);
     if (!stored) return;
@@ -73,8 +93,15 @@ export function App() {
       <main key={tab}>
         {tab === 'accueil' && <AccueilScreen data={data} onNavigate={setTab} onAdd={openAdd} onOpenTx={openTx} />}
         {tab === 'budget' && <BudgetScreen data={data} onOpenTx={openTx} onAdd={openAdd} />}
-        {tab === 'patrimoine' && <Soon title="Patrimoine" step="la prochaine étape" />}
-        {tab === 'compte' && <CompteScreen />}
+        {tab === 'patrimoine' && (
+          <PatrimoineScreen
+            data={data}
+            onOpenAccount={(a) => setPanel({ kind: 'account', id: a.id })}
+            onAddAccount={() => setPanel({ kind: 'accountForm' })}
+            onChecking={() => setPanel({ kind: 'checking' })}
+          />
+        )}
+        {tab === 'compte' && <CompteScreen onImport={() => setPanel({ kind: 'import' })} />}
       </main>
 
       {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
@@ -92,6 +119,60 @@ export function App() {
           onEdit={() => {
             const stored = findStored(data, panel.tx.id);
             if (stored) setPanel({ kind: 'edit', tx: stored });
+          }}
+        />
+      )}
+      {panel?.kind === 'account' && accountOf(panel.id) && (
+        <AccountDetailSheet
+          account={accountOf(panel.id)!}
+          onClose={close}
+          onEdit={() => setPanel({ kind: 'accountForm', id: panel.id })}
+          onToast={(text) => setToast({ text })}
+        />
+      )}
+      {panel?.kind === 'accountForm' && (
+        <AccountFormSheet
+          account={panel.id ? accountOf(panel.id) : undefined}
+          onClose={close}
+          onSave={(a) => {
+            if (panel.id) apply((d) => replaceAccount(d, a));
+            else apply((d) => addAccount(d, a));
+            setPanel({ kind: 'account', id: a.id });
+            setToast({ text: panel.id ? 'Compte modifié' : 'Compte créé' });
+          }}
+          onDelete={
+            panel.id
+              ? () => {
+                  const id = panel.id!;
+                  const name = accountOf(id)?.name ?? 'Compte';
+                  apply((d) => removeAccount(d, id));
+                  setPanel(null);
+                  setToast({ text: `${name} supprimé` });
+                }
+              : undefined
+          }
+        />
+      )}
+      {panel?.kind === 'import' && (
+        <ImportSheet
+          data={data}
+          onClose={close}
+          onDone={(fn, message) => {
+            const before = data;
+            apply(fn);
+            setPanel(null);
+            setToast({ text: message, onUndo: () => apply(() => before) });
+          }}
+        />
+      )}
+      {panel?.kind === 'checking' && (
+        <CheckingSheet
+          balance={checkingBalance(data.checkingStartBalance, data.transactions, currentMonth())}
+          onClose={close}
+          onSave={(v) => {
+            apply((d) => setCheckingBalance(d, v, currentMonth()));
+            setPanel(null);
+            setToast({ text: 'Compte courant recalé' });
           }}
         />
       )}

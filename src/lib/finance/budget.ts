@@ -1,12 +1,15 @@
 import { sum } from './money';
 import { transactionsForMonth } from './recurring';
-import type { Month, Transaction, TxType } from './types';
+import { REFUND_CATEGORY, type Month, type Transaction, type TxType } from './types';
 
 export type BudgetLevel = 'ok' | 'warn' | 'over';
 
 export interface MonthSummary {
+  /** Revenus, hors remboursements. */
   income: number;
+  /** Dépenses, moins les remboursements reçus. */
   expenses: number;
+  /** Épargne nette : versements − retraits d'épargne. */
   savings: number;
   /** Revenus − dépenses (comme dans le tableur). */
   result: number;
@@ -30,12 +33,14 @@ export function budgetLevel(used: number): BudgetLevel {
 
 export function monthSummary(txs: readonly Transaction[], month: Month): MonthSummary {
   const list = transactionsForMonth(txs, month);
-  const income = total(list, 'income');
-  const expenses = total(list, 'expense');
-  const savings = total(list, 'saving');
+  const isRefund = (t: Transaction) => t.type === 'income' && t.category === REFUND_CATEGORY;
+  const refunds = sum(list.filter(isRefund).map((t) => t.amount));
+  const income = sum(list.filter((t) => t.type === 'income' && !isRefund(t)).map((t) => t.amount));
+  const expenses = sum([total(list, 'expense'), -refunds]);
+  const savings = sum([total(list, 'saving'), -total(list, 'withdrawal')]);
   const result = sum([income, -expenses]);
   const remaining = sum([income, -expenses, -savings]);
-  const spent = sum([expenses, savings]);
+  const spent = Math.max(0, sum([expenses, savings]));
 
   let budgetUsed: number;
   if (income === 0) budgetUsed = spent > 0 ? 1 : 0;

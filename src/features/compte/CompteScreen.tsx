@@ -1,4 +1,4 @@
-import { Database, Palette } from 'lucide-react';
+import { ChevronRight, Database, FileUp, Palette } from 'lucide-react';
 import { useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Segmented } from '../../components/ui/Segmented';
@@ -11,7 +11,7 @@ const THEMES = [
   { id: 'auto', label: 'Auto' },
 ] as const;
 
-export function CompteScreen() {
+export function CompteScreen({ onImport }: { onImport: () => void }) {
   const data = useApp((s) => s.data);
   const reset = useApp((s) => s.reset);
   const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice());
@@ -20,6 +20,19 @@ export function CompteScreen() {
   return (
     <div className="flex flex-col gap-3.5">
       <h1 className="rise px-1 pt-2 text-[24px] font-extrabold tracking-tight">Compte</h1>
+
+      <button type="button" onClick={onImport} className="press rise text-left">
+        <Card className="flex items-center gap-3.5 p-5">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-white">
+            <FileUp size={20} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-extrabold">Importer un relevé</span>
+            <span className="block text-[12px] text-muted">PDF, CSV ou OFX de ta banque. Classement automatique.</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
+        </Card>
+      </button>
 
       <Card className="rise flex flex-col gap-3 p-5">
         <h2 className="flex items-center gap-2 text-[15px] font-extrabold">

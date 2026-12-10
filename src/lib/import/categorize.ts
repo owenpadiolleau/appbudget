@@ -1,0 +1,171 @@
+import { REFUND_CATEGORY, canReceiveSaving, type Account, type TxType } from '../finance';
+import type { Direction, RawOp, Rule } from './types';
+import { normalize } from './text';
+
+/** Mots sans intérêt pour reconnaître un commerçant ou une personne. */
+const NOISE = new Set([
+  'CARTE', 'CB', 'PAIEMENT', 'PAR', 'PRLV', 'PRELEVEMENT', 'PRELEVMT', 'SEPA', 'VIREMENT', 'VIR', 'INST', 'INSTANTANE',
+  'RECU', 'EMIS', 'WEB', 'DE', 'DU', 'DES', 'LA', 'LE', 'VERS', 'A', 'FAVEUR', 'M', 'MME', 'MLLE', 'MLE', 'MR', 'MONSIEUR', 'MADAME',
+  'PENDING', 'FACTURE', 'ACHAT', 'CHEZ', 'SAS', 'SARL', 'SA', 'EURL', 'ECH', 'PERMANENT', 'ORDRE', 'TRANSFERT', 'REF',
+]);
+
+/** Clé stable d'un libellé : « Carte X9901 Carrefour City Marse 01/11 » → « CARREFOUR CITY MARSE ». */
+export function merchantKey(label: string): string {
+  const words = normalize(label)
+    .split(' ')
+    .filter((w) => w && !NOISE.has(w))
+    .filter((w) => !/^X\d{4}$/.test(w) && !/XXXX/.test(w) && !/^\d{1,2}H\d{2}$/.test(w));
+  // Les petits nombres (dates « 28 10 », numéros de magasin) ne disent rien du commerçant.
+  const meaningful = words.filter((w) => !/^\d{1,4}$/.test(w));
+  const noLongNumbers = meaningful.filter((w) => !/\d{5,}/.test(w));
+  const kept = noLongNumbers.length ? noLongNumbers : meaningful;
+  return kept.slice(0, 3).join(' ') || normalize(label);
+}
+
+/** Nom lisible pour l'opération : « Carrefour City Marse ». */
+export function displayName(label: string): string {
+  const key = merchantKey(label);
+  return key
+    .toLowerCase()
+    .replace(/(^|\s)(\p{L})/gu, (_, s: string, c: string) => s + c.toUpperCase());
+}
+
+export const directionOf = (amount: number): Direction => (amount < 0 ? 'out' : 'in');
+
+/** [mots-clés, catégorie] : premier trouvé gagne, l'ordre compte (Pharmacie Auchan → santé). */
+const OUT_DICTIONARY: [string[], string][] = [
+  [['PHARMACIE', 'PHARMA', 'MEDECIN', 'DOCTEUR', 'DR', 'DOCTOLIB', 'DENTISTE', 'DENTAIRE', 'OPTIC', 'OPTICIEN', 'OPTIQUE', 'LABORATOIRE', 'LABO', 'HOPITAL', 'CLINIQUE', 'KINE', 'OSTEO', 'MUTUELLE', 'ORTHODONTISTE'], 'sante'],
+  [['MAXI ZOO', 'ANIMALIS', 'VETERINAIRE', 'VETO', 'ZOOPLUS', 'TRUFFAUT', 'JARDILAND', 'MEDOR', 'ANIMALERIE', 'WANIMO'], 'animaux'],
+  [['UBER EATS', 'DELIVEROO', 'JUST EAT', 'MCDONALD', 'MCDONALDS', 'MC DONALDS', 'MCDO', 'BURGER KING', 'KFC', 'QUICK', 'DOMINOS', 'PIZZA', 'SUSHI', 'STARBUCKS', 'BRIOCHE DOREE', 'COLUMBUS', 'RESTAURANT', 'RESTO', 'BRASSERIE', 'BOULANGERIE', 'PATISSERIE', 'BISTRO', 'BISTROT', 'CAFE', 'KEBAB', 'TACOS', 'O TACOS', 'FIVE GUYS', 'LUNCH', 'SNACK', 'TRAITEUR', 'CREPERIE'], 'restaurants'],
+  [['CARREFOUR', 'LECLERC', 'E LECLERC', 'AUCHAN', 'LIDL', 'ALDI', 'INTERMARCHE', 'MONOPRIX', 'FRANPRIX', 'CASINO', 'SUPER U', 'HYPER U', 'SYSTEME U', 'U EXPRESS', 'CORA', 'NETTO', 'GRAND FRAIS', 'PICARD', 'BIOCOOP', 'NATURALIA', 'SPAR', 'PROXI', 'VIVAL', 'LEADER PRICE', 'SUPERMARCHE', 'EPICERIE', 'PRIMEUR', 'BOUCHERIE', 'G20', 'COCCINELLE', 'LA VIE CLAIRE', 'MAXIMARCHE'], 'supermarche'],
+  [['LOYER', 'IMMOBILIER', 'IMMOBILIERE', 'FONCIA', 'NEXITY', 'CITYA', 'ORPI', 'CENTURY 21', 'LAFORET', 'GUY HOQUET', 'SQUARE HABITAT', 'HLM', 'HABITAT', 'OPAC', 'BAILLEUR', 'PRET IMMO', 'ECHEANCE PRET'], 'loyer'],
+  [['EDF', 'ENGIE', 'TOTALENERGIES ELEC', 'VEOLIA', 'SUEZ', 'EAU', 'SAUR', 'ELECTRICITE', 'GAZ', 'ENI', 'OHM ENERGIE', 'EKWATEUR', 'MINT ENERGIE', 'SYNDIC', 'TAXE HABITATION', 'TAXE FONCIERE'], 'charges'],
+  [['FREE MOBILE', 'FREE TELECOM', 'FREE', 'ORANGE', 'SFR', 'BOUYGUES', 'SOSH', 'RED BY SFR', 'B YOU', 'LA POSTE MOBILE', 'PRIXTEL', 'YOUPRICE', 'CORIOLIS'], 'internet'],
+  [['NETFLIX', 'SPOTIFY', 'DEEZER', 'DISNEY', 'CANAL', 'PRIME VIDEO', 'AMAZON PRIME', 'APPLE COM', 'APPLE COM BILL', 'ICLOUD', 'GOOGLE STORAGE', 'YOUTUBE', 'GOOGLE ONE', 'OPENAI', 'CHATGPT', 'ANTHROPIC', 'CLAUDE AI', 'ADOBE', 'MICROSOFT', 'PLAYSTATION', 'XBOX', 'NINTENDO', 'AUDIBLE', 'DAZN', 'MOLOTOV', 'PARAMOUNT', 'CRUNCHYROLL', 'TWITCH', 'PATREON'], 'abonnements'],
+  [['DECATHLON', 'PISCINE', 'BASIC FIT', 'BASICFIT', 'FITNESS', 'KEEP COOL', 'NEONESS', 'ON AIR', 'L ORANGE BLEUE', 'GO SPORT', 'INTERSPORT', 'SPORT 2000', 'CLUB', 'STADE', 'ESCALADE', 'CLIMBING', 'BLOCK OUT', 'PADEL', 'GOLF', 'TENNIS', 'YOGA', 'CROSSFIT'], 'sport'],
+  [['FDJ', 'PMU', 'BETCLIC', 'WINAMAX', 'UNIBET', 'CINEMA', 'PATHE', 'GAUMONT', 'UGC', 'MK2', 'CGR', 'TICKETMASTER', 'FNAC SPECTACLES', 'SEETICKETS', 'SHOTGUN', 'BAR', 'PUB', 'CONCERT', 'DISCOTHEQUE', 'BOWLING', 'MUSEE', 'THEATRE', 'LASER GAME', 'ESCAPE'], 'sorties'],
+  [['AIRBNB', 'BOOKING', 'HOTEL', 'HOTELS', 'IBIS', 'EASYJET', 'RYANAIR', 'AIR FRANCE', 'TRANSAVIA', 'VOLOTEA', 'VUELING', 'CAMPING', 'ABRITEL', 'CLUB MED', 'EXPEDIA', 'LASTMINUTE', 'AIRPORT', 'AEROPORT'], 'vacances'],
+  [['SEPHORA', 'NOCIBE', 'MARIONNAUD', 'YVES ROCHER', 'COIFFURE', 'COIFFEUR', 'BARBIER', 'BARBER', 'INSTITUT', 'ESTHETIQUE', 'LUSH', 'KIKO', 'RITUALS', 'L OCCITANE'], 'cosmetiques'],
+  [['TOTALENERGIES', 'TOTAL ACCESS', 'ESSO', 'SHELL', 'AVIA', 'STATION', 'CARBURANT', 'BP', 'DYNEFF', 'AGIP', 'RELAIS'], 'carburant'],
+  [['ASSURANCE', 'ASSURANCES', 'MAIF', 'MACIF', 'MATMUT', 'AXA', 'ALLIANZ', 'GMF', 'MAAF', 'PACIFICA', 'GROUPAMA', 'MMA', 'GENERALI', 'DIRECT ASSURANCE', 'LEOCARE', 'LUKO', 'ALAN'], 'assurances'],
+  [['GARAGE', 'NORAUTO', 'FEU VERT', 'SPEEDY', 'MIDAS', 'POINT S', 'CONTROLE TECHNIQUE', 'CARROSSERIE', 'PNEU', 'DEPANNAGE'], 'reparations'],
+  [['SNCF', 'OUIGO', 'TER', 'TGV', 'RATP', 'RTM', 'TCL', 'TAN', 'TISSEO', 'NAVIGO', 'UBER', 'BOLT', 'HEETCH', 'FREENOW', 'G7', 'TAXI', 'BLABLACAR', 'FLIXBUS', 'LIME', 'DOTT', 'TIER', 'VOI', 'PARKING', 'INDIGO', 'EFFIA', 'ONEPARK', 'ZENPARK', 'PEAGE', 'VINCI AUTOROUTES', 'SANEF', 'APRR', 'ASF', 'ESCOTA', 'AREA', 'TRANSDEV', 'KEOLIS', 'LE VELO', 'VELIB', 'CITYSCOOT', 'GETAROUND'], 'transports'],
+  [['AMAZON', 'AMZN', 'LEROY MERLIN', 'IKEA', 'ZARA', 'H M', 'PRIMARK', 'FNAC', 'DARTY', 'BOULANGER', 'CDISCOUNT', 'CASTORAMA', 'BRICO', 'BRICOMARCHE', 'ACTION', 'GIFI', 'KIABI', 'CELIO', 'JULES', 'UNIQLO', 'SHEIN', 'VINTED', 'LA REDOUTE', 'MAISONS DU MONDE', 'CULTURA', 'NIKE', 'ADIDAS', 'ALIEXPRESS', 'TEMU', 'ZALANDO', 'APPLE STORE', 'BUT', 'CONFORAMA', 'HEMA', 'TIGER', 'FLYING TIGER', 'NORMAL', 'B M', 'BERSHKA', 'PULL BEAR', 'MANGO', 'SNIPES', 'FOOT LOCKER', 'COURIR', 'LEBONCOIN', 'BACK MARKET', 'ETSY', 'EBAY', 'YATOU', 'ADOPT', 'GOODBRO', 'SOSTRENE', 'CASA', 'BOCAGE', 'DECIMAS'], 'achats'],
+  [['CADEAU', 'FLEURISTE', 'INTERFLORA', 'NATURE DECOUVERTES', 'SMARTBOX', 'WONDERBOX', 'KDO'], 'cadeaux'],
+  [['RET DAB', 'RETRAIT DAB', 'RETRAIT', 'DAB'], 'especes'],
+  [['COTISATION', 'FRAIS', 'COMMISSION', 'AGIOS', 'INTERETS DEBITEURS', 'TENUE DE COMPTE', 'OPTION', 'OFFRE GROUPEE', 'COMPTE A COMPOSER', 'ASSURANCE MOYENS'], 'frais-bancaires'],
+  [['NOTE DE FRAIS'], 'frais'],
+];
+
+const IN_DICTIONARY: [string[], string][] = [
+  [['SALAIRE', 'SALAIRES', 'PAIE', 'PAYE', 'REMUNERATION', 'TRAITEMENT', 'DRFIP PAYE', 'SOLDE MILITAIRE'], 'salaire'],
+  [['CAF', 'ACTION LOGEMENT', 'ALLOCATION', 'ALLOCATIONS', 'FRANCE TRAVAIL', 'POLE EMPLOI', 'PRIME ACTIVITE', 'APL', 'MSA', 'BOURSE', 'CROUS', 'DEPARTEMENT', 'CARSAT', 'RETRAITE', 'PENSION'], 'aides'],
+  [['CPAM', 'AMELI', 'ASSURANCE MALADIE', 'MUTUELLE', 'HARMONIE', 'MGEN', 'REMBOURSEMENT', 'REMB', 'RBT', 'AVOIR', 'REFUND', 'REGUL', 'REGULARISATION', 'DGFIP', 'IMPOT', 'TRESOR PUBLIC'], REFUND_CATEGORY],
+  [['INTERETS', 'DIVIDENDE', 'DIVIDENDES', 'COUPON', 'VINTED', 'LEBONCOIN', 'PRIME', 'GAIN', 'GAINS', 'FDJ', 'PMU'], 'autres-revenus'],
+];
+
+/** Paiements entre particuliers : impossible de savoir seul de quoi il s'agit. */
+const PEER_TO_PEER = ['WERO', 'LYDIA', 'PAYLIB', 'PAYPAL', 'SUMERIA', 'REVOLUT', 'VIR INST DE', 'VIREMENT DE', 'VIR DE'];
+
+const containsWord = (haystack: string, phrase: string) => ` ${haystack} `.includes(` ${phrase} `);
+const lookup = (dict: [string[], string][], text: string): string | undefined =>
+  dict.find(([words]) => words.some((w) => containsWord(text, w)))?.[1];
+
+export type Confidence = 'rule' | 'auto' | 'ask';
+
+export interface Suggestion {
+  type: TxType;
+  category: string;
+  targetAccountId?: string;
+  ignore?: boolean;
+  /** rule = règle apprise ; auto = reconnu ; ask = à confirmer par l'utilisateur. */
+  confidence: Confidence;
+  /** Ce qu'il faut demander : la catégorie, ou le compte d'un virement vers soi-même. */
+  question?: 'category' | 'target';
+  /** Pourquoi ce classement (affiché dans la revue). */
+  reason?: string;
+}
+
+export interface CategorizeContext {
+  rules: readonly Rule[];
+  /** Comptes d'épargne de l'utilisateur (avec leur numéro s'il est connu). */
+  accounts: readonly Account[];
+  /** Mots du nom du titulaire du relevé (« PADIOLLEAU », « OWEN »…). */
+  holder: readonly string[];
+}
+
+const digits = (s: string) => s.replace(/\D/g, '');
+
+export function findRule(rules: readonly Rule[], key: string, direction: Direction): Rule | undefined {
+  const candidates = rules.filter((r) => (r.direction ?? direction) === direction);
+  return (
+    candidates.find((r) => r.key === key) ??
+    candidates.filter((r) => key.startsWith(`${r.key} `)).sort((a, b) => b.key.length - a.key.length)[0]
+  );
+}
+
+const transferType = (direction: Direction): TxType => (direction === 'out' ? 'saving' : 'withdrawal');
+
+/** Propose un classement pour une opération de compte courant. */
+export function categorize(op: RawOp, ctx: CategorizeContext): Suggestion {
+  const direction = directionOf(op.amount);
+  const key = merchantKey(op.label);
+  const text = normalize(op.label);
+  const full = normalize([op.label, ...op.details].join(' '));
+
+  // 1. Règle apprise.
+  const rule = findRule(ctx.rules, key, direction);
+  if (rule) {
+    const target = rule.targetAccountId && ctx.accounts.some((a) => a.id === rule.targetAccountId) ? rule.targetAccountId : undefined;
+    return { type: rule.type, category: rule.category, targetAccountId: target, ignore: rule.ignore, confidence: 'rule', reason: 'Comme la dernière fois' };
+  }
+
+  // 2. Virement vers / depuis un de tes comptes, reconnu par son numéro.
+  const fullDigits = digits(`${op.label} ${op.details.join(' ')}`);
+  const byNumber = ctx.accounts.find((a) => a.number && digits(a.number).length >= 5 && fullDigits.includes(digits(a.number)));
+  if (byNumber && canReceiveSaving(byNumber)) {
+    return {
+      type: transferType(direction),
+      category: 'epargne',
+      targetAccountId: byNumber.id,
+      confidence: 'auto',
+      reason: `Numéro du compte ${byNumber.name}`,
+    };
+  }
+
+  // 3. Virement à ton propre nom, ou vers un numéro de compte inconnu.
+  const isTransfer = /\bVIR|VIREMENT|VERSEMENT|TRANSFERT/.test(text);
+  const toSelf = ctx.holder.length > 0 && ctx.holder.every((w) => containsWord(full, w));
+  const bareAccountNumber = /^(VIREMENT|VIR|VIREMENT WEB)? ?\d{8,}$/.test(text);
+  if (isTransfer && (toSelf || bareAccountNumber)) {
+    return {
+      type: transferType(direction),
+      category: 'epargne',
+      confidence: 'ask',
+      question: 'target',
+      reason: toSelf ? 'Virement à ton nom' : 'Virement vers un numéro de compte',
+    };
+  }
+
+  if (direction === 'out') {
+    const category = lookup(OUT_DICTIONARY, text);
+    if (category) return { type: 'expense', category, confidence: 'auto' };
+    return { type: 'expense', category: 'autres', confidence: 'ask', question: 'category' };
+  }
+
+  // Entrées d'argent.
+  if (/^(CARTE|CB|AVOIR)\b/.test(text)) {
+    return { type: 'income', category: REFUND_CATEGORY, confidence: 'auto', reason: 'Remboursement sur ta carte' };
+  }
+  const peer = PEER_TO_PEER.some((p) => containsWord(text, p));
+  const category = lookup(IN_DICTIONARY, text);
+  if (category && !peer) return { type: 'income', category, confidence: 'auto' };
+  // Un gros virement d'une entreprise ressemble plus à un salaire qu'à un remboursement.
+  const looksLikePay = !category && op.amount >= 400 && !/WERO|LYDIA|PAYLIB|PAYPAL/.test(text);
+  return {
+    type: 'income',
+    category: looksLikePay ? 'salaire' : peer ? REFUND_CATEGORY : (category ?? 'autres-revenus'),
+    confidence: 'ask',
+    question: 'category',
+  };
+}

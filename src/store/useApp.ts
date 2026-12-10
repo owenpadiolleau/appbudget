@@ -15,6 +15,8 @@ interface AppState {
   add: (tx: Transaction) => void;
   remove: (id: string) => void;
   update: (id: string, tx: Transaction) => void;
+  /** Applique une transformation pure (voir store/actions.ts) et sauvegarde. */
+  apply: (fn: (d: AppData) => AppData) => void;
   reset: () => Promise<void>;
 }
 
@@ -51,6 +53,7 @@ export const useApp = create<AppState>((setState, getState) => {
     add: (tx) => update((d) => addTransaction(d, tx)),
     remove: (id) => update((d) => removeTransaction(d, id)),
     update: (id, tx) => update((d) => updateTransaction(d, id, tx)),
+    apply: update,
     reset: async () => {
       await repo.clear();
       setState({ data: null });

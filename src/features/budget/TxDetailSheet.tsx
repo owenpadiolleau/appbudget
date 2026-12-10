@@ -2,7 +2,7 @@ import { CalendarDays, CircleDashed, Pencil, Repeat, StickyNote, Trash2 } from '
 import { useState } from 'react';
 import { Sheet } from '../../components/ui/Sheet';
 import { findCategory } from '../../data/categories';
-import type { Transaction } from '../../lib/finance';
+import { checkingEffect, type Transaction } from '../../lib/finance';
 import { formatSigned } from '../../lib/format';
 
 interface Props {
@@ -22,8 +22,9 @@ export function TxDetailSheet({ tx, targetName, onClose, onEdit, onDelete }: Pro
   const [confirm, setConfirm] = useState(false);
   const found = findCategory(tx.category);
   const Icon = found?.category.icon ?? CircleDashed;
-  const signed = tx.type === 'income' ? tx.amount : -tx.amount;
-  const color = tx.type === 'income' ? 'var(--income)' : tx.type === 'saving' ? 'var(--saving)' : 'var(--ink)';
+  const signed = checkingEffect(tx);
+  const color =
+    tx.type === 'income' ? 'var(--income)' : tx.type === 'saving' || tx.type === 'withdrawal' ? 'var(--saving)' : 'var(--ink)';
 
   const row = 'flex min-h-11 items-center gap-3 text-[14px]';
 
@@ -47,7 +48,7 @@ export function TxDetailSheet({ tx, targetName, onClose, onEdit, onDelete }: Pro
         {targetName && (
           <div className={row}>
             <CircleDashed size={18} className="text-muted" aria-hidden="true" />
-            Vers {targetName}
+            {tx.type === 'withdrawal' ? 'Depuis' : 'Vers'} {targetName}
           </div>
         )}
         {tx.recurring && (

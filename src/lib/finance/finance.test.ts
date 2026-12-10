@@ -221,3 +221,36 @@ describe('catégories récentes', () => {
     expect(recentCategories(txs, 'expense')).toEqual(['b', 'a']);
   });
 });
+
+import { checkingEffectsUntil, recalibrateStartBalanceAt } from './checking';
+
+describe('retraits d’épargne et remboursements', () => {
+  const txs = [
+    tx({ type: 'income', amount: 2000, date: '2026-11-01', category: 'salaire' }),
+    tx({ type: 'expense', amount: 100, date: '2026-11-03', category: 'restaurants' }),
+    tx({ type: 'income', amount: 40, date: '2026-11-04', category: 'remboursement' }),
+    tx({ type: 'saving', amount: 300, date: '2026-11-05' }),
+    tx({ type: 'withdrawal', amount: 50, date: '2026-11-06' }),
+  ];
+  it('un remboursement réduit les dépenses au lieu d’augmenter les revenus', () => {
+    const s = monthSummary(txs, '2026-11');
+    expect(s.income).toBe(2000);
+    expect(s.expenses).toBe(60);
+  });
+  it('un retrait d’épargne réduit l’épargne nette', () => {
+    const s = monthSummary(txs, '2026-11');
+    expect(s.savings).toBe(250);
+    expect(s.remaining).toBe(1690);
+  });
+  it('le compte courant reçoit les retraits d’épargne', () => {
+    expect(checkingBalance(0, txs, '2026-11')).toBe(2000 - 100 + 40 - 300 + 50);
+  });
+  it('effets jusqu’à une date précise, récurrentes comprises', () => {
+    const rent = tx({ type: 'expense', amount: 500, date: '2026-09-15', recurring: true });
+    const list = [...txs, rent];
+    // loyers de sept., oct. ; celui de nov. (15) tombe après le 06/11
+    expect(checkingEffectsUntil(list, '2026-11-06')).toBe(1690 - 1000);
+    const start = recalibrateStartBalanceAt(42.92, list, '2026-11-06');
+    expect(sum([start, checkingEffectsUntil(list, '2026-11-06')])).toBe(42.92);
+  });
+});
