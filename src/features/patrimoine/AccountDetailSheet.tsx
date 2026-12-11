@@ -77,6 +77,13 @@ const SKIPPED: Record<'no-key' | 'recent' | 'quota', string> = {
 };
 
 /** Détail d'un compte : valeur, objectif, et pour un compte-titres ses lignes. */
+type View = 'overview' | 'lines' | 'history';
+const VIEWS = [
+  { id: 'overview', label: 'Résumé' },
+  { id: 'lines', label: 'Lignes' },
+  { id: 'history', label: 'Historique' },
+] as const;
+
 export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport }: Props) {
   const apply = useApp((s) => s.apply);
   const [mode, setMode] = useState<Mode>({ kind: 'view' });
@@ -90,6 +97,9 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
   const tickers = liveTickers([account]);
   const lines = portfolio && (account.holdings?.length ?? 0) > 0 ? portfolioLines(account) : null;
   const [refreshing, setRefreshing] = useState(false);
+  /** Compte à lignes : la page est découpée en onglets pour rester lisible. */
+  const [view, setView] = useState<View>('overview');
+  const show = (v: View) => !portfolio || view === v;
   const refreshNow = async () => {
     setRefreshing(true);
     try {
@@ -138,7 +148,19 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
           )}
         </div>
 
-        {lines && lines.cost > 0 && (
+        {portfolio && (
+          <Segmented
+            options={VIEWS}
+            value={view}
+            onChange={(v) => {
+              setView(v);
+              setMode({ kind: 'view' });
+            }}
+            label="Partie du compte"
+          />
+        )}
+
+        {show('overview') && lines && lines.cost > 0 && (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-4 shadow-card">
             <div className="min-w-0">
               <p className="text-[12px] font-bold text-muted">Plus-value actuelle</p>
@@ -153,9 +175,9 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
           </div>
         )}
 
-        {lines && lines.cost > 0 && mode.kind === 'view' && <PortfolioChart account={account} />}
+        {show('overview') && lines && lines.cost > 0 && mode.kind === 'view' && <PortfolioChart account={account} />}
 
-        {summary && (
+        {show('overview') && summary && (
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
@@ -176,10 +198,10 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
             </div>
           </div>
         )}
-        {summary && summary.untracked > 0 && mode.kind === 'view' && (
+        {show('overview') && summary && summary.untracked > 0 && mode.kind === 'view' && (
           <p className="rounded-2xl bg-surface-2 p-3 text-[12px] text-muted">
-            {formatEUR(summary.untracked)} achetés d'après tes relevés sont comptés à leur prix d'achat. Touche « Suivre sa valeur » sur une
-            ligne plus bas et choisis le titre pour voir son vrai cours.
+            {formatEUR(summary.untracked)} achetés d'après tes relevés sont comptés à leur prix d'achat. Dans l'onglet Lignes, touche
+            « Suivre sa valeur » et choisis le titre pour voir son vrai cours.
           </p>
         )}
         {mode.kind === 'deposited' && (
@@ -220,7 +242,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
           />
         )}
 
-        {portfolio && (
+        {portfolio && view === 'lines' && (
           <section className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[15px] font-extrabold">Lignes</h3>
@@ -307,11 +329,15 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
           </section>
         )}
 
-        {mode.kind === 'view' && (
+        {mode.kind === 'view' && (!portfolio || view !== 'overview') && (
           <AccountActivity
             account={account}
+            part={portfolio ? (view === 'lines' ? 'lines' : 'history') : 'all'}
             onImport={onImport}
-            onAddLine={(l) => setMode({ kind: 'holding', prefill: { name: l.name, invested: l.invested } })}
+            onAddLine={(l) => {
+              setView('lines');
+              setMode({ kind: 'holding', prefill: { name: l.name, invested: l.invested } });
+            }}
           />
         )}
       </div>

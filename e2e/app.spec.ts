@@ -218,6 +218,7 @@ test('PEA : versé, achats des relevés comptés, ligne crypto au cours en direc
   await expect(dlg.getByRole('button', { name: /Total versé/ })).toContainText('300 €');
   await expect(dlg.getByText('300,00 €').first()).toBeVisible();
 
+  await dlg.getByRole('radio', { name: 'Lignes' }).click();
   await dlg.getByRole('button', { name: /Ajouter une action, un ETF/ }).click();
   await dlg.getByLabel('Nom').fill('Bitcoin');
   await expect(dlg.getByRole('radio', { name: 'Crypto' })).toHaveAttribute('aria-checked', 'true');
@@ -273,6 +274,11 @@ test('PEA : clé de cours, titre relié aux achats des relevés, parts et prix m
   const dlg = sheet(page);
 
   vinci = 120;
+  // Page en onglets : Vue d'ensemble, Lignes, Historique.
+  await dlg.getByRole('radio', { name: 'Historique' }).click();
+  await expect(dlg.getByRole('heading', { name: 'Historique' })).toBeVisible();
+  await dlg.getByRole('radio', { name: 'Lignes' }).click();
+  await expect(dlg.getByRole('heading', { name: 'Achats pas encore suivis' })).toBeVisible();
   await dlg.getByRole('button', { name: /Ajouter une action, un ETF/ }).click();
   await dlg.getByLabel('Nom').fill('Vinci');
   await dlg.getByRole('radio', { name: 'Action' }).click();
@@ -292,11 +298,14 @@ test('PEA : clé de cours, titre relié aux achats des relevés, parts et prix m
   await expect(dlg.getByText('55,46 €')).toBeVisible();
   await expect(dlg.getByText('240,00 €').first()).toBeVisible();
   await expect(dlg.getByText('+129,08 €').first()).toBeVisible();
+  await expect(dlg.getByRole('heading', { name: 'Achats pas encore suivis' })).toHaveCount(0);
+  await expect(dlg.getByRole('img', { name: /Cours de Vinci sur un an/ })).toBeVisible();
   // Courbe de la valeur face à l'investi, et cours de la ligne sur l'année.
+  await dlg.getByRole('radio', { name: 'Résumé' }).click();
   await expect(dlg.getByRole('region', { name: 'Évolution de tes lignes' })).toBeVisible();
   await expect(dlg.getByRole('img', { name: /Valeur de 110,48 € à 240,00 €, pour 110,92 € investis/ })).toBeVisible();
-  await expect(dlg.getByRole('img', { name: /Cours de Vinci sur un an/ })).toBeVisible();
   await dlg.getByRole('radio', { name: '1M' }).click();
+  await dlg.getByRole('radio', { name: 'Lignes' }).click();
   await dlg.getByRole('button', { name: /Achats \(1\)/ }).click();
   await expect(dlg.getByRole('list', { name: 'Achats : Vinci' })).toContainText('≈ 2 parts à 55,24 €');
 

@@ -26,7 +26,7 @@ export function Sheet({ label, onClose, children, page }: Props) {
 
   if (page) {
     return (
-      <div className="page-in fixed inset-0 z-50 overflow-y-auto bg-bg" role="dialog" aria-modal="true" aria-label={label}>
+      <div className="page-in fixed inset-0 z-50 overflow-y-auto bg-surface" role="dialog" aria-modal="true" aria-label={label}>
         <div
           className="mx-auto flex max-w-2xl flex-col gap-3 px-4 lg:px-8"
           style={{ paddingTop: 'max(12px, env(safe-area-inset-top))', paddingBottom: 'max(32px, env(safe-area-inset-bottom))' }}

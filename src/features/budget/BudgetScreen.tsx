@@ -31,6 +31,9 @@ interface Props {
 
 const tone = (t: string) => `var(--tone-${t})`;
 
+/** Opérations affichées avant « Voir plus » (on garde les journées entières). */
+const OPS_PREVIEW = 12;
+
 export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
   const now = currentMonth();
   // Comme l'accueil : on ouvre sur le dernier mois qui a des opérations (le mois écoulé en début de mois).
@@ -41,6 +44,8 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
   /** Filtre de la liste des opérations (toucher Revenus, Dépenses ou Épargne). */
   const [filter, setFilter] = useState<Flow | null>(null);
   const opsCard = useRef<HTMLDivElement>(null);
+  /** Liste courte par défaut ; « Voir plus » l'ouvre pour ce mois et ce filtre. */
+  const [allOpsFor, setAllOpsFor] = useState<string | null>(null);
 
   const s = monthSummary(data.transactions, month);
   const families = spendingByFamily(data.transactions, month, EXPENSE_FAMILIES);
@@ -56,6 +61,14 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
     if (last && last.date === t.date) last.items.push(t);
     else byDay.push({ date: t.date, items: [t] });
   }
+  const opsKey = `${month}|${filter ?? ''}`;
+  let shown = byDay;
+  if (allOpsFor !== opsKey) {
+    let count = 0;
+    const cut = byDay.findIndex((d) => (count += d.items.length) >= OPS_PREVIEW);
+    if (cut !== -1) shown = byDay.slice(0, cut + 1);
+  }
+  const hiddenOps = listed.length - shown.reduce((n, d) => n + d.items.length, 0);
 
   const flows = [
     { id: 'income' as const, label: 'Revenus', value: s.income, color: 'var(--income)' },
@@ -282,7 +295,7 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
             )}
           </div>
         ) : (
-          byDay.map((d) => (
+          shown.map((d) => (
             <section key={d.date} className="pt-2">
               <h3 className="text-[12px] font-bold text-muted first-letter:uppercase">{formatDay(d.date)}</h3>
               <ul>
@@ -292,6 +305,11 @@ export function BudgetScreen({ data, onOpenTx, onAdd, initialMonth }: Props) {
               </ul>
             </section>
           ))
+        )}
+        {hiddenOps > 0 && (
+          <button type="button" onClick={() => setAllOpsFor(opsKey)} className="press min-h-11 w-full text-[13px] font-bold text-accent">
+            Voir les {hiddenOps} autres opérations
+          </button>
         )}
       </Card>
       </div>
