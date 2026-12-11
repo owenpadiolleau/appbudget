@@ -1,4 +1,4 @@
-import { investedByLine } from './accountHistory';
+import { investedByLine, lineKey } from './accountHistory';
 import { sum } from './money';
 import type { Account, Holding } from './types';
 
@@ -16,8 +16,8 @@ export const holdingGainPct = (h: Holding): number | null =>
  * sinon le compte ne vaudrait que ses liquidités alors que l'argent est placé.
  */
 export function untrackedInvested(a: Account): number {
-  const tracked = new Set((a.holdings ?? []).map((h) => h.name.trim().toLowerCase()));
-  return sum(investedByLine(a).filter((l) => !tracked.has(l.name.trim().toLowerCase()) && l.invested > 0).map((l) => l.invested));
+  const tracked = new Set((a.holdings ?? []).map((h) => lineKey(h.opLabel ?? h.name)));
+  return sum(investedByLine(a).filter((l) => !tracked.has(lineKey(l.name)) && l.invested > 0).map((l) => l.invested));
 }
 
 export function accountValue(a: Account): number {

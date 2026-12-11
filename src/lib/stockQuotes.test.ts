@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAILY_QUOTES, parseQuotes, parseSearch, quotesLeft } from './stockQuotes';
+import { DAILY_QUOTES, parseHistory, parseQuotes, parseSearch, quotesLeft } from './stockQuotes';
 
 describe('cours des actions et ETF', () => {
   it('lit un ou plusieurs cours, en ignorant les cours absents', () => {
@@ -23,5 +23,16 @@ describe('cours des actions et ETF', () => {
     expect(quotesLeft(now, store({ day: '2026-12-10', calls: 15 }))).toBe(5);
     expect(quotesLeft(now, store({ day: '2026-12-09', calls: 20 }))).toBe(DAILY_QUOTES);
     expect(quotesLeft(now, store(null))).toBe(DAILY_QUOTES);
+  });
+
+  it('lit l’historique des cours de clôture', () => {
+    expect(
+      parseHistory([
+        { date: '2026-12-01', open: 1, close: 104.3 },
+        { date: '2026-12-02', close: 0 },
+        { foo: 1 },
+      ]),
+    ).toEqual({ '2026-12-01': 104.3 });
+    expect(parseHistory({ error: 'x' })).toEqual({});
   });
 });

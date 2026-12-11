@@ -115,6 +115,7 @@ export const useApp = create<AppState>((setState, getState) => {
     const current = getState().data;
     if (!current) return;
     const next = fn(current);
+    if (next === current) return;
     setState({ data: next });
     persist(next);
   };

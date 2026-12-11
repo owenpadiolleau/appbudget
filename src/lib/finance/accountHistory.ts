@@ -29,10 +29,18 @@ export interface LineInvestment {
   lastDate: string;
 }
 
+/** Clé d'un titre dans les relevés : « Taxe TF Vinci » et « VINCI » désignent la même ligne. */
+export const lineKey = (label: string): string =>
+  label
+    .toLowerCase()
+    .replace(/^(taxe tf|ttf|frais)\s+/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /** Montant investi par ligne (titre), d'après les achats et ventes importés. */
 export function investedByLine(account: Account): LineInvestment[] {
   const map = new Map<string, { invested: number[]; buys: number; lastDate: string; name: string }>();
-  const keyOf = (label: string) => label.toLowerCase().replace(/^(taxe tf|ttf|frais)\s+/, '').trim();
+  const keyOf = lineKey;
   for (const op of account.history ?? []) {
     if (op.kind !== 'buy' && op.kind !== 'sell' && op.kind !== 'fee') continue;
     const key = keyOf(op.label);

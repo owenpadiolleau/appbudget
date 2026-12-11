@@ -19,9 +19,9 @@ import { PatrimoineScreen } from './features/patrimoine/PatrimoineScreen';
 import { QuickEntrySheet } from './features/saisie/QuickEntrySheet';
 import { AddMenuSheet } from './features/ajout/AddMenuSheet';
 import { fetchCryptoPrices } from './lib/prices';
-import { refreshQuotes } from './lib/stockQuotes';
+import { refreshHistory, refreshQuotes } from './lib/stockQuotes';
 import { applyTheme, watchSystemTheme } from './lib/theme';
-import { checkingBalance, currentMonth, liveCoinIds, liveTickers, withLivePrices, withTickerPrices, type Transaction, type TxType } from './lib/finance';
+import { checkingBalance, currentMonth, liveCoinIds, liveTickers, syncLines, withLivePrices, withTickerPrices, type Transaction, type TxType } from './lib/finance';
 import { addAccount, findStored, removeAccount, replaceAccount, setCheckingBalance } from './store/actions';
 import { useApp } from './store/useApp';
 
@@ -134,6 +134,35 @@ export function App() {
     document.addEventListener('visibilitychange', refresh);
     return () => document.removeEventListener('visibilitychange', refresh);
   }, [tickerKey, apply]);
+
+  // Lignes reliées aux relevés : parts estimées au cours de chaque jour d'achat et prix moyen (historique : 1 appel/titre/jour).
+  const linesKey = data
+    ? data.accounts
+        .filter((a) => a.holdings?.length && a.history?.length)
+        .map((a) => `${a.id}:${a.history?.length}:${(a.holdings ?? []).map((h) => `${h.ticker ?? ''}/${h.opLabel ?? h.name}/${h.manualQuantity ? 1 : 0}`).join(',')}`)
+        .join('|')
+    : '';
+  const lineSymbols = data
+    ? [...new Set(data.accounts.filter((a) => a.history?.length).flatMap((a) => (a.holdings ?? []).map((h) => h.ticker?.toUpperCase() ?? '')))]
+        .filter(Boolean)
+        .join(',')
+    : '';
+  useEffect(() => {
+    if (!linesKey) return;
+    let alive = true;
+    refreshHistory(lineSymbols ? lineSymbols.split(',') : [])
+      .then((closes) => {
+        if (!alive) return;
+        apply((d) => {
+          const accounts = d.accounts.map((a) => syncLines(a, closes));
+          return accounts.every((a, i) => a === d.accounts[i]) ? d : { ...d, accounts };
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [linesKey, lineSymbols, apply]);
 
   // Sur ordi : un relevé glissé n'importe où dans l'app ouvre l'import.
   const ready = Boolean(data);

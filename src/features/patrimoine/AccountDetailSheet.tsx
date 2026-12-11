@@ -1,4 +1,4 @@
-import { Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { ChevronDown, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { Field } from '../../components/ui/Field';
 import { Sheet } from '../../components/ui/Sheet';
@@ -12,10 +12,12 @@ import {
   accountValue,
   assetKind,
   guessCoinId,
-  holdingGain,
-  holdingGainPct,
   holdingValue,
+  investedByLine,
   isPortfolio,
+  lineKey,
+  lineStats,
+  portfolioLines,
   liveTickers,
   withTickerPrices,
   portfolioSummary,
@@ -24,7 +26,7 @@ import {
   type Holding,
 } from '../../lib/finance';
 import { searchCoin } from '../../lib/prices';
-import { getQuotesKey, quotesLeft, refreshQuotes, searchSecurities, type Security } from '../../lib/stockQuotes';
+import { cachedHistory, getQuotesKey, quotesLeft, refreshQuotes, searchSecurities, type Security } from '../../lib/stockQuotes';
 import { formatEUR, formatEURRound, formatPct, formatSigned } from '../../lib/format';
 import { parseAmount } from '../../lib/parse';
 import { sellHoldingIn, updateAccount, upsertHolding } from '../../store/actions';
@@ -84,6 +86,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
   const txs = useApp((st) => st.data?.transactions);
   const summary = portfolio ? portfolioSummary(account, txs ?? []) : null;
   const tickers = liveTickers([account]);
+  const lines = portfolio && (account.holdings?.length ?? 0) > 0 ? portfolioLines(account) : null;
   const [refreshing, setRefreshing] = useState(false);
   const refreshNow = async () => {
     setRefreshing(true);
@@ -103,7 +106,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
   };
 
   return (
-    <Sheet label={account.name} onClose={onClose}>
+    <Sheet label={account.name} onClose={onClose} page={portfolio ? { back: 'Patrimoine' } : undefined}>
       <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1 pb-1">
         <div className="flex items-center gap-3 pt-1">
           <span className="flex size-12 items-center justify-center rounded-full bg-surface-2">
@@ -133,6 +136,21 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
           )}
         </div>
 
+        {lines && lines.cost > 0 && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-4 shadow-card">
+            <div className="min-w-0">
+              <p className="text-[12px] font-bold text-muted">Plus-value actuelle</p>
+              <p className="tabular text-[24px] leading-tight font-extrabold" style={{ color: gainColor(lines.gain) }}>
+                {formatSigned(lines.gain)}
+              </p>
+              <p className="tabular text-[12px] text-muted">sur {formatEUR(lines.cost)} investis en lignes</p>
+            </div>
+            <span className="tabular rounded-full bg-surface-2 px-3 py-1.5 text-[14px] font-extrabold" style={{ color: gainColor(lines.gain) }}>
+              {formatPct(lines.cost > 0 ? lines.gain / lines.cost : null)}
+            </span>
+          </div>
+        )}
+
         {summary && (
           <div className="grid grid-cols-3 gap-2">
             <button
@@ -157,7 +175,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
         {summary && summary.untracked > 0 && mode.kind === 'view' && (
           <p className="rounded-2xl bg-surface-2 p-3 text-[12px] text-muted">
             {formatEUR(summary.untracked)} achetés d'après tes relevés sont comptés à leur prix d'achat. Touche « Suivre sa valeur » sur une
-            ligne plus bas et donne son nombre de titres pour voir son vrai cours.
+            ligne plus bas et choisis le titre pour voir son vrai cours.
           </p>
         )}
         {mode.kind === 'deposited' && (
@@ -227,77 +245,17 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
                     <span className="tabular">{formatEUR(group.value)}</span>
                   </p>
                 )}
-            {group.holdings.map((h) => {
-              const g = holdingGain(h);
-              const editingThis = (mode.kind === 'price' || mode.kind === 'sell') && mode.holding.id === h.id;
-              return (
-                <div key={h.id} className="flex flex-col gap-2 rounded-2xl bg-surface-2 p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-[14px] font-bold">{h.name}</p>
-                      <p className="tabular text-[12px] text-muted">
-                        {toText(h.quantity)} × {formatEUR(h.costPrice)} (prix d’achat)
-                      </p>
-                      <p className="flex items-center gap-1 text-[11px] font-semibold text-muted">
-                        {(h.coinId || h.ticker) && <span className="size-1.5 rounded-full bg-income" aria-hidden="true" />}
-                        {priceNote(h)}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="tabular text-[14px] font-extrabold">{formatEUR(holdingValue(h))}</p>
-                      <p className="tabular text-[12px] font-bold" style={{ color: gainColor(g) }}>
-                        {formatSigned(g)} · {formatPct(holdingGainPct(h))}
-                      </p>
-                    </div>
-                  </div>
-                  {mode.kind === 'price' && editingThis ? (
-                    <AmountForm
-                      label={`Cours actuel de ${h.name}`}
-                      initial={toText(h.price)}
-                      onCancel={() => setMode({ kind: 'view' })}
-                      onSubmit={(v) => {
-                        apply((d) => upsertHolding(d, account.id, { ...h, price: v, priceAt: new Date().toISOString() }));
-                        setMode({ kind: 'view' });
-                      }}
-                    />
-                  ) : mode.kind === 'sell' && editingThis ? (
-                    <div className="flex flex-col gap-2">
-                      <p className="text-[12px] text-muted">
-                        La ligne disparaît et {formatEUR(holdingValue(h))} rejoignent les liquidités du compte.
-                      </p>
-                      <div className="flex gap-2">
-                        <button type="button" onClick={() => setMode({ kind: 'view' })} className="press min-h-10 flex-1 rounded-xl bg-surface text-[13px] font-bold">
-                          Annuler
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            apply((d) => sellHoldingIn(d, account.id, h.id));
-                            setMode({ kind: 'view' });
-                            onToast(`${h.name} vendu`);
-                          }}
-                          className="press min-h-10 flex-1 rounded-xl bg-danger text-[13px] font-bold text-danger-ink"
-                        >
-                          Vendre
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => setMode({ kind: 'price', holding: h })} className="press min-h-10 flex-1 rounded-xl bg-surface text-[13px] font-bold">
-                        Cours
-                      </button>
-                      <button type="button" onClick={() => setMode({ kind: 'holding', holding: h })} className="press min-h-10 flex-1 rounded-xl bg-surface text-[13px] font-bold">
-                        Modifier
-                      </button>
-                      <button type="button" onClick={() => setMode({ kind: 'sell', holding: h })} className="press min-h-10 flex-1 rounded-xl bg-surface text-[13px] font-bold text-danger">
-                        Vendre
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            {group.holdings.map((h) => (
+              <LineCard
+                key={h.id}
+                account={account}
+                holding={h}
+                total={summary?.value ?? value}
+                mode={mode}
+                setMode={setMode}
+                onSold={() => onToast(`${h.name} vendu`)}
+              />
+            ))}
               </div>
             ))}
 
@@ -324,6 +282,7 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
 
             {mode.kind === 'holding' ? (
               <HoldingForm
+                account={account}
                 holding={mode.holding}
                 prefill={mode.prefill}
                 onCancel={() => setMode({ kind: 'view' })}
@@ -391,11 +350,13 @@ function AmountForm({
 }
 
 function HoldingForm({
+  account,
   holding,
   prefill,
   onSubmit,
   onCancel,
 }: {
+  account: Account;
   holding?: Holding;
   /** Ligne créée depuis un achat lu dans un relevé : le prix d'achat se déduit de la quantité. */
   prefill?: { name: string; invested: number };
@@ -403,7 +364,11 @@ function HoldingForm({
   onCancel: () => void;
 }) {
   const [name, setName] = useState(holding?.name ?? prefill?.name ?? '');
-  const [qty, setQtyRaw] = useState(holding ? toText(holding.quantity) : '');
+  // Ligne reliée aux relevés avec parts estimées : champ vide (l'estimation continue toute seule).
+  const estimated =
+    !!holding && !holding.manualQuantity && investedByLine(account).some((l) => lineKey(l.name) === lineKey(holding.opLabel ?? holding.name));
+  const initialQty = holding && !estimated ? toText(holding.quantity) : '';
+  const [qty, setQtyRaw] = useState(initialQty);
   const [cost, setCost] = useState(holding ? toText(holding.costPrice) : '');
   const setQty = (v: string) => {
     setQtyRaw(v);
@@ -411,13 +376,23 @@ function HoldingForm({
     if (prefill && n !== null && n > 0) setCost(toText(Math.round((prefill.invested / n) * 100) / 100));
   };
   const [price, setPrice] = useState(holding ? toText(holding.price) : '');
+  // Achats lus dans les relevés : la ligne peut y être reliée (investi, parts estimées, prix moyen).
+  const statementLines = investedByLine(account);
+  const [opLabel, setOpLabel] = useState<string | null>(holding?.opLabel ?? prefill?.name ?? null);
+  const linkedLine = statementLines.find((l) => lineKey(l.name) === lineKey(opLabel ?? name));
+  const otherLines = statementLines.filter(
+    (l) => l !== linkedLine && !(account.holdings ?? []).some((x) => x.id !== holding?.id && lineKey(x.opLabel ?? x.name) === lineKey(l.name)),
+  );
+  const qtyTouched = qty !== initialQty;
   const [kindChoice, setKind] = useState<AssetKind | null>(holding?.asset ?? null);
   const kind = kindChoice ?? assetKind({ name, coinId: holding?.coinId });
   const [busy, setBusy] = useState(false);
   const [ticker, setTicker] = useState(holding?.ticker ?? '');
-  const q = parseAmount(qty);
-  const c = parseAmount(cost);
-  const p = price.trim() === '' ? c : parseAmount(price);
+  const typedPrice = price.trim() === '' ? null : parseAmount(price);
+  // Reliée aux relevés : parts facultatives (estimées ensuite), prix moyen = investi ÷ parts.
+  const q = linkedLine && qty.trim() === '' ? (typedPrice ? linkedLine.invested / typedPrice : 1) : parseAmount(qty);
+  const c = linkedLine && q ? linkedLine.invested / q : parseAmount(cost);
+  const p = price.trim() === '' ? c : typedPrice;
   const valid = name.trim() !== '' && q !== null && q > 0 && c !== null && c >= 0 && p !== null && p >= 0;
 
   return (
@@ -427,6 +402,11 @@ function HoldingForm({
         e.preventDefault();
         if (!valid || q === null || c === null || p === null) return;
         const base: Holding = { id: holding?.id ?? crypto.randomUUID(), name: name.trim(), quantity: q, costPrice: c, price: p, asset: kind };
+        if (opLabel === '') base.opLabel = '';
+        if (linkedLine) {
+          if (lineKey(linkedLine.name) !== lineKey(name)) base.opLabel = linkedLine.name;
+          if (qtyTouched ? qty.trim() !== '' : holding?.manualQuantity) base.manualQuantity = true;
+        }
         if (price.trim() !== '' && (!holding || p !== holding.price)) base.priceAt = new Date().toISOString();
         else if (holding?.priceAt) base.priceAt = holding.priceAt;
         if (kind === 'crypto') {
@@ -445,7 +425,7 @@ function HoldingForm({
       <p className="text-[15px] font-extrabold">{holding ? 'Modifier la ligne' : 'Nouvelle ligne'}</p>
       {prefill && (
         <p className="-mt-2 text-[12px] text-muted">
-          {formatEUR(prefill.invested)} investis d'après tes relevés. Indique le nombre de titres : le prix d'achat se calcule tout seul.
+          {formatEUR(prefill.invested)} investis d'après tes relevés. Choisis le titre pour suivre son cours : les parts et le prix moyen se calculent tout seuls.
         </p>
       )}
       <Field label="Nom" value={name} onChange={setName} placeholder="ETF MSCI World, Bitcoin…" autoFocus maxLength={40} />
@@ -471,10 +451,50 @@ function HoldingForm({
           onClear={() => setTicker('')}
         />
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Quantité" value={qty} onChange={setQty} inputMode="decimal" placeholder="10" />
-        <Field label="Prix d’achat" value={cost} onChange={setCost} inputMode="decimal" placeholder="95" suffix="€" />
-      </div>
+      {linkedLine ? (
+        <div className="flex items-center justify-between gap-2 rounded-2xl bg-surface-2 p-3">
+          <p className="min-w-0 text-[12px]">
+            <span className="block font-bold">Relié à tes relevés</span>
+            <span className="tabular block text-muted">
+              {formatEUR(linkedLine.invested)} investis en {linkedLine.buys} achat{linkedLine.buys > 1 ? 's' : ''}
+            </span>
+          </p>
+          {!prefill && (
+            <button type="button" onClick={() => setOpLabel('')} aria-label="Ne plus relier aux relevés" className="press flex size-9 shrink-0 items-center justify-center rounded-full bg-surface">
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      ) : (
+        otherLines.length > 0 &&
+        kind !== 'crypto' && (
+          <div className="flex flex-col gap-1.5">
+            <p className="text-[13px] font-bold">Relier aux achats de tes relevés (facultatif)</p>
+            <div className="flex flex-wrap gap-1.5">
+              {otherLines.map((l) => (
+                <button key={l.name} type="button" onClick={() => setOpLabel(l.name)} className="press min-h-9 rounded-full bg-surface-2 px-3 text-left text-[12px] font-bold">
+                  {l.name} · {formatEURRound(l.invested)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      )}
+      {linkedLine ? (
+        <Field
+          label="Nombre de parts (facultatif)"
+          value={qty}
+          onChange={setQtyRaw}
+          inputMode="decimal"
+          placeholder="Estimé tout seul"
+          hint="Vide : estimé au cours de chaque jour d’achat. Ton vrai nombre (appli de ta banque) rend le prix moyen exact."
+        />
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Quantité" value={qty} onChange={setQty} inputMode="decimal" placeholder="10" />
+          <Field label="Prix d’achat" value={cost} onChange={setCost} inputMode="decimal" placeholder="95" suffix="€" />
+        </div>
+      )}
       <Field
         label="Cours actuel"
         value={price}
@@ -613,6 +633,155 @@ function TickerPicker({
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+const unitsFmt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 4 });
+const longDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** Une ligne du PEA : valeur, plus-value, investi, prix moyen, parts, et ses achats lus dans les relevés. */
+function LineCard({
+  account,
+  holding: h,
+  total,
+  mode,
+  setMode,
+  onSold,
+}: {
+  account: Account;
+  holding: Holding;
+  total: number;
+  mode: Mode;
+  setMode: (m: Mode) => void;
+  onSold: () => void;
+}) {
+  const apply = useApp((s) => s.apply);
+  const [open, setOpen] = useState(false);
+  const stats = lineStats(account, h, h.ticker ? cachedHistory(h.ticker) : undefined);
+  const linked = stats.invested > 0;
+  const editingThis = (mode.kind === 'price' || mode.kind === 'sell') && mode.holding.id === h.id;
+  const weight = total > 0 ? stats.value / total : 0;
+  const tiles: [string, string][] = [
+    [linked ? 'Investi' : 'Prix de revient', formatEUR(stats.cost)],
+    ['Prix moyen', formatEUR(stats.avgCost)],
+    [linked && !h.manualQuantity ? 'Parts (estimées)' : 'Parts', unitsFmt.format(h.quantity)],
+    ['Cours', formatEUR(h.price)],
+  ];
+
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl bg-surface-2 p-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-extrabold">{h.name}</p>
+          <p className="flex items-center gap-1 text-[11px] font-semibold text-muted">
+            {(h.coinId || h.ticker) && <span className="size-1.5 rounded-full bg-income" aria-hidden="true" />}
+            {priceNote(h)}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="tabular text-[17px] font-extrabold">{formatEUR(stats.value)}</p>
+          <p className="tabular text-[12px] font-bold" style={{ color: gainColor(stats.gain) }}>
+            {formatSigned(stats.gain)} · {formatPct(stats.gainPct)}
+          </p>
+        </div>
+      </div>
+
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
+        {tiles.map(([label, v]) => (
+          <div key={label} className="rounded-xl bg-surface px-3 py-2">
+            <dt className="text-[11px] font-bold text-muted">{label}</dt>
+            <dd className="tabular text-[13px] font-extrabold">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {weight > 0 && (
+        <div className="flex items-center gap-2 text-[11px] font-bold text-muted">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface">
+            <div className="grow-x h-full origin-left rounded-full bg-accent" style={{ width: `${Math.min(100, weight * 100)}%` }} />
+          </div>
+          <span className="tabular">{formatPct(weight).replace('+', '')} du compte</span>
+        </div>
+      )}
+
+      {open && (
+        <ul className="expand flex flex-col gap-1.5" aria-label={`Achats : ${h.name}`}>
+          {stats.buys.map((b, i) => (
+            <li key={`${b.date}-${i}`} className="flex items-center justify-between gap-2 rounded-xl bg-surface px-3 py-2">
+              <span className="min-w-0">
+                <span className="block text-[13px] font-bold">{b.amount < 0 ? 'Vente' : 'Achat'} du {longDay.format(new Date(b.date))}</span>
+                <span className="tabular block text-[11px] text-muted">
+                  {b.units !== undefined && b.price !== undefined
+                    ? `≈ ${unitsFmt.format(Math.abs(b.units))} part${Math.abs(b.units) >= 2 ? 's' : ''} à ${formatEUR(b.price)}`
+                    : 'Cours du jour inconnu'}
+                </span>
+              </span>
+              <span className="tabular shrink-0 text-[13px] font-extrabold">{formatEUR(Math.abs(b.amount))}</span>
+            </li>
+          ))}
+          <li className="px-1 pt-1 text-[11px] text-muted">
+            {h.manualQuantity
+              ? 'Parts saisies à la main : le prix moyen est exact, frais compris.'
+              : 'Parts estimées au cours de clôture de chaque jour d’achat. Pour un prix moyen exact, touche « Modifier » et indique ton vrai nombre de parts (appli de ta banque).'}
+          </li>
+        </ul>
+      )}
+
+      {mode.kind === 'price' && editingThis ? (
+        <AmountForm
+          label={`Cours actuel de ${h.name}`}
+          initial={toText(h.price)}
+          onCancel={() => setMode({ kind: 'view' })}
+          onSubmit={(v) => {
+            apply((d) => upsertHolding(d, account.id, { ...h, price: v, priceAt: new Date().toISOString() }));
+            setMode({ kind: 'view' });
+          }}
+        />
+      ) : mode.kind === 'sell' && editingThis ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-[12px] text-muted">La ligne disparaît et {formatEUR(holdingValue(h))} rejoignent les liquidités du compte.</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setMode({ kind: 'view' })} className="press min-h-10 flex-1 rounded-xl bg-surface text-[13px] font-bold">
+              Annuler
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                apply((d) => sellHoldingIn(d, account.id, h.id));
+                setMode({ kind: 'view' });
+                onSold();
+              }}
+              className="press min-h-10 flex-1 rounded-xl bg-danger text-[13px] font-bold text-danger-ink"
+            >
+              Vendre
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          {linked && (
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              className="press flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl bg-surface text-[13px] font-bold"
+            >
+              Achats ({stats.buys.length}) <ChevronDown size={14} aria-hidden="true" className={open ? 'rotate-180' : undefined} />
+            </button>
+          )}
+          {!h.ticker && !h.coinId && (
+            <button type="button" onClick={() => setMode({ kind: 'price', holding: h })} className="press min-h-10 flex-1 rounded-xl bg-surface text-[13px] font-bold">
+              Cours
+            </button>
+          )}
+          <button type="button" onClick={() => setMode({ kind: 'holding', holding: h })} className="press min-h-10 flex-1 rounded-xl bg-surface text-[13px] font-bold">
+            Modifier
+          </button>
+          <button type="button" onClick={() => setMode({ kind: 'sell', holding: h })} className="press min-h-10 flex-1 rounded-xl bg-surface text-[13px] font-bold text-danger">
+            Vendre
+          </button>
+        </div>
       )}
     </div>
   );

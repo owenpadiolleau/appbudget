@@ -222,7 +222,7 @@ test('PEA : versé, achats des relevés comptés, ligne crypto au cours en direc
   await expect(dlg.getByText('1 100,00 €')).toBeVisible();
 });
 
-test('PEA : clé de cours, titre choisi par recherche, cours actualisé', async ({ page }) => {
+test('PEA : clé de cours, titre relié aux achats des relevés, parts et prix moyen, cours actualisé', async ({ page }) => {
   // Service de cours simulé (EODHD), interrogé depuis l'appareil avec la clé de l'utilisateur.
   let vinci = 110;
   const cors = { 'access-control-allow-origin': '*' };
@@ -237,6 +237,8 @@ test('PEA : clé de cours, titre choisi par recherche, cours actualisé', async 
           { Code: 'DG', Exchange: 'PA', Name: 'Vinci SA', Currency: 'EUR', ISIN: 'FR0000125486' },
         ],
       });
+    // Historique : cours de clôture du jour de l'achat lu dans le relevé (110,48 € le 3 novembre = 2 parts).
+    if (url.pathname.includes('/eod/')) return route.fulfill({ headers: cors, json: [{ date: '2026-11-03', close: 55.24 }] });
     return route.fulfill({ headers: cors, json: { code: 'DG.PA', close: vinci } });
   });
   await onboard(page, ['Jean']);
@@ -266,11 +268,18 @@ test('PEA : clé de cours, titre choisi par recherche, cours actualisé', async 
   await found.getByRole('button', { name: /Vinci SA/ }).click();
   await expect(dlg.getByText('Cours suivi : DG.PA')).toBeVisible();
   await expect(dlg.getByLabel('Cours actuel')).toHaveValue('120');
-  await dlg.getByLabel('Quantité').fill('2');
-  await dlg.getByLabel('Prix d’achat').fill('100');
+  // Le relevé contient déjà l'achat de Vinci : la ligne y est reliée, le nombre de parts est facultatif.
+  await expect(dlg.getByText('Relié à tes relevés')).toBeVisible();
+  await expect(dlg.getByText('110,92 € investis en 1 achat')).toBeVisible();
   await dlg.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await expect(dlg.getByText(/DG\.PA · cours différé/)).toBeVisible();
+  // Parts estimées au cours du jour d'achat, prix moyen frais compris, plus-value au cours actuel.
+  await expect(dlg.getByText('Parts (estimées)')).toBeVisible();
+  await expect(dlg.getByText('55,46 €')).toBeVisible();
   await expect(dlg.getByText('240,00 €').first()).toBeVisible();
+  await expect(dlg.getByText('+129,08 €').first()).toBeVisible();
+  await dlg.getByRole('button', { name: /Achats \(1\)/ }).click();
+  await expect(dlg.getByRole('list', { name: 'Achats : Vinci' })).toContainText('≈ 2 parts à 55,24 €');
 
   vinci = 125;
   await dlg.getByRole('button', { name: 'Actualiser les cours' }).click();
