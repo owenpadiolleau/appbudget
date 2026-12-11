@@ -49,7 +49,7 @@ const tag = (item, name) => decode(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${nam
 /** Articles d'un flux RSS (Google Actualités) : titre, lien, source, date. */
 export function parseNews(xml) {
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, item]) => {
-    const source = tag(item, 'source');
+    const source = tag(item, 'source') || tag(item, 'News:Source');
     let title = tag(item, 'title');
     if (source && title.endsWith(` - ${source}`)) title = title.slice(0, -source.length - 3);
     const date = new Date(tag(item, 'pubDate'));
@@ -71,17 +71,32 @@ export function newsQuery(question) {
     .slice(0, 120);
 }
 
-async function searchNews(query) {
+const FEEDS = [
+  (q) => `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:30d`)}&hl=fr&gl=FR&ceid=FR:fr`,
+  (q) => `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&setlang=fr-FR&cc=FR`,
+];
+
+/** Articles récents : Google Actualités, sinon Bing Actualités (flux RSS publics, gratuits, sans clé). */
+export async function searchNews(query) {
   const q = newsQuery(query);
-  if (!q) return [];
-  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:30d`)}&hl=fr&gl=FR&ceid=FR:fr`;
-  try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; budget-relais)' } });
-    if (!res.ok) return [];
-    return parseNews(await res.text()).filter((n) => n.title && n.url).slice(0, MAX_NEWS);
-  } catch {
-    return [];
+  if (!q) return { query: q, items: [], tried: [] };
+  const tried = [];
+  for (const feed of FEEDS) {
+    const url = feed(q);
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', Accept: 'application/rss+xml, application/xml, text/xml' },
+        redirect: 'follow',
+      });
+      const xml = res.ok ? await res.text() : '';
+      const items = parseNews(xml).filter((n) => n.title && n.url).slice(0, MAX_NEWS);
+      tried.push({ host: new URL(url).host, status: res.status, items: items.length });
+      if (items.length) return { query: q, items, tried };
+    } catch (e) {
+      tried.push({ host: new URL(url).host, error: String(e?.message ?? e).slice(0, 100) });
+    }
   }
+  return { query: q, items: [], tried };
 }
 
 async function chat(request, env, cors) {
@@ -103,7 +118,7 @@ async function chat(request, env, cors) {
   while (messages[0].role !== 'user') messages.shift();
 
   const question = messages.at(-1).content;
-  const news = await searchNews(question);
+  const news = (await searchNews(question)).items;
   const context = typeof body.context === 'string' && body.context.trim() ? body.context.slice(0, MAX_CONTEXT) : '';
   const today = new Date().toISOString().slice(0, 10);
   const articles = news.length
@@ -120,7 +135,7 @@ ${context ? `Portefeuille de la personne (calculé par l'app) :\n${context}` : '
 
   let out;
   try {
-    out = await env.AI.run(MODEL, { messages: [{ role: 'system', content: system }, ...messages], max_completion_tokens: 900 });
+    out = await env.AI.run(MODEL, { messages: [{ role: 'system', content: system }, ...messages], max_completion_tokens: 3000 });
   } catch (e) {
     const msg = String(e?.message ?? e);
     if (/neuron|quota|limit|4006|capacity/i.test(msg)) return json({ error: 'Le quota gratuit du jour est épuisé : réessaie demain.' }, 429, cors);
@@ -143,6 +158,10 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
 
     const url = new URL(request.url);
+    // Test des actualités (sans IA) : /news?q=nvidia
+    if (url.pathname === '/news' && request.method === 'GET') {
+      return json(await searchNews(url.searchParams.get('q') ?? ''), 200, cors);
+    }
     if (url.pathname === '/chat') {
       if (request.method !== 'POST') return new Response('Introuvable', { status: 404, headers: cors });
       if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: 'Origine non autorisée.' }, 403, cors);
