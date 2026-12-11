@@ -39,6 +39,14 @@ export function loadChat(): ChatMessage[] {
 }
 export const saveChat = (messages: readonly ChatMessage[]): void => sessionStorage.setItem(HISTORY, JSON.stringify(messages));
 
+/** « D&#233;saccords » → « Désaccords » (titres d'articles venus de flux RSS). */
+export const decodeEntities = (s: string): string =>
+  s
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&');
+
 /** Envoie la conversation (et le résumé du portefeuille si partagé) ; renvoie la réponse et ses sources. */
 export async function askAssistant(messages: readonly ChatMessage[], context: string, signal?: AbortSignal): Promise<ChatMessage> {
   let res: Response;
@@ -55,7 +63,7 @@ export async function askAssistant(messages: readonly ChatMessage[], context: st
   }
   const body = (await res.json().catch(() => null)) as { text?: string; sources?: ChatSource[]; error?: string } | null;
   if (!res.ok || !body?.text) throw new Error(body?.error ?? 'L’assistant ne répond pas pour le moment.');
-  return { role: 'assistant', text: body.text, sources: body.sources ?? [] };
+  return { role: 'assistant', text: body.text, sources: (body.sources ?? []).map((s) => ({ url: s.url, title: decodeEntities(s.title) })) };
 }
 
 export type Block = { kind: 'p'; parts: Inline[] } | { kind: 'ul'; items: Inline[][] } | { kind: 'h'; parts: Inline[] };
