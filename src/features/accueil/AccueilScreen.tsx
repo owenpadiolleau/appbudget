@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, ChevronRight, CircleDashed, Lightbulb, ShieldCheck } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ChevronRight, CircleDashed, Lightbulb, Settings, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { Tab } from '../../components/BottomNav';
 import { Card } from '../../components/ui/Card';
@@ -136,6 +136,14 @@ export function AccueilScreen({ data, onNavigate, onAdd, onImport, onOpenTx, onO
               Mode exemple
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => onNavigate('compte')}
+            aria-label="Réglages"
+            className="press flex size-10 items-center justify-center rounded-full bg-surface text-muted shadow-card lg:hidden"
+          >
+            <Settings size={19} aria-hidden="true" />
+          </button>
           <button type="button" onClick={onProfiles} aria-label={`Profil : ${profile.name}. Changer de profil`} className="press rounded-full shadow-card">
             <Avatar profile={profile} size={40} />
           </button>

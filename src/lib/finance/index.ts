@@ -18,3 +18,4 @@ export * from './review';
 export * from './accountHistory';
 export * from './portfolio';
 export * from './lines';
+export * from './analysis';
