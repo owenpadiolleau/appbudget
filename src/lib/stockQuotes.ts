@@ -2,8 +2,11 @@
  * Cours des actions et ETF (toutes places) via EODHD, avec la clé gratuite de l'utilisateur.
  * La clé reste sur l'appareil (jamais dans les sauvegardes ni dans le code). Cours différés de 15 à 20 min.
  * L'offre gratuite donne 20 cours par jour (chaque titre compte pour un) : l'app tient le compte elle-même.
+ *
+ * EODHD refuse les appels venant directement d'une app web (pas d'en-tête CORS) : on passe par un petit
+ * relais Cloudflare (code dans relay/cours-worker.js) qui transmet la demande sans rien garder.
  */
-const API = 'https://eodhd.com/api';
+const API = 'https://budget-cours.owen-padiolleau.workers.dev/api';
 const KEY = 'quotes-key';
 const USAGE = 'quotes-usage';
 const LAST = 'quotes-last';

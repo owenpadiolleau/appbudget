@@ -226,7 +226,7 @@ test('PEA : clé de cours, titre choisi par recherche, cours actualisé', async 
   // Service de cours simulé (EODHD), interrogé depuis l'appareil avec la clé de l'utilisateur.
   let vinci = 110;
   const cors = { 'access-control-allow-origin': '*' };
-  await page.route('https://eodhd.com/api/**', (route) => {
+  await page.route('https://budget-cours.owen-padiolleau.workers.dev/api/**', (route) => {
     const url = new URL(route.request().url());
     expect(url.searchParams.get('api_token')).toBe('demo-key-123');
     if (url.pathname.includes('/search/'))
