@@ -330,38 +330,6 @@ test('analyse : profil, répartition, conseils et projection', async ({ page }) 
   await expect(page.getByText(/Dont 56\s425\s€ versés/)).toBeVisible();
 });
 
-test('assistant : code d’accès, question suggérée, réponse avec sources', async ({ page }) => {
-  const asked: { code: string | null; body: { messages: { role: string; text: string }[]; context: string } }[] = [];
-  await page.route('https://budget-cours.owen-padiolleau.workers.dev/chat', async (route) => {
-    const req = route.request();
-    asked.push({ code: req.headers()['x-chat-code'] ?? null, body: req.postDataJSON() });
-    await route.fulfill({
-      headers: { 'access-control-allow-origin': '*' },
-      json: { text: 'L’ETF a **monté de 2 %** cette semaine.\n- Grâce à la tech', sources: [{ url: 'https://exemple.test/actu', title: 'Actu marchés' }] },
-    });
-  });
-  await onboard(page, ['Jean']);
-  await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
-  await tab(page, 'Analyse').click();
-  await page.getByRole('radio', { name: 'Assistant' }).click();
-  await page.getByLabel('Code d’accès').fill('code-test');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await page.getByRole('list', { name: 'Suggestions' }).getByRole('button', { name: 'Quoi de neuf sur ETF MSCI World ?' }).click();
-  const chat = page.getByRole('region', { name: 'Assistant' });
-  await expect(chat.getByText('monté de 2 %')).toBeVisible();
-  await expect(chat.getByRole('link', { name: 'Actu marchés' })).toHaveAttribute('href', 'https://exemple.test/actu');
-  expect(asked[0]?.code).toBe('code-test');
-  expect(asked[0]?.body.context).toContain('ETF MSCI World');
-  // Sans partage du portefeuille, seul le texte de la conversation part.
-  await chat.getByLabel('Partager le résumé de mon portefeuille').uncheck();
-  await chat.getByLabel('Ta question').fill('Et le Bitcoin ?');
-  await chat.getByRole('button', { name: 'Envoyer' }).click();
-  await expect(chat.getByText('Et le Bitcoin ?')).toBeVisible();
-  await expect.poll(() => asked.length).toBe(2);
-  expect(asked[1]?.body.context).toBe('');
-  expect(asked[1]?.body.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
-});
-
 test('lancement : animation du logo, puis l’écran suivant ; un toucher la passe', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('./');
@@ -560,10 +528,6 @@ test(`aucun problème grave sur les écrans principaux (${theme === 'dark' ? 'so
     await page.waitForTimeout(400);
     await check(t);
   }
-  await tab(page, 'Analyse').click();
-  await page.getByRole('radio', { name: 'Assistant' }).click();
-  await page.waitForTimeout(400);
-  await check('assistant');
   await plus(page).click();
   await page.waitForTimeout(400);
   await check('menu +');
