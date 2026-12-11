@@ -33,6 +33,8 @@ import { sellHoldingIn, updateAccount, upsertHolding } from '../../store/actions
 import { useApp } from '../../store/useApp';
 import { AccountActivity } from './AccountActivity';
 import { GoalBar } from './GoalBar';
+import { PortfolioChart } from './PortfolioChart';
+import { PriceSparkline } from './PriceSparkline';
 
 interface Props {
   account: Account;
@@ -150,6 +152,8 @@ export function AccountDetailSheet({ account, onClose, onEdit, onToast, onImport
             </span>
           </div>
         )}
+
+        {lines && lines.cost > 0 && mode.kind === 'view' && <PortfolioChart account={account} />}
 
         {summary && (
           <div className="grid grid-cols-3 gap-2">
@@ -696,6 +700,7 @@ function LineCard({
           </div>
         ))}
       </dl>
+      {h.ticker && <PriceSparkline symbol={h.ticker} avgCost={stats.avgCost} name={h.name} />}
       {weight > 0 && (
         <div className="flex items-center gap-2 text-[11px] font-bold text-muted">
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface">

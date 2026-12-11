@@ -225,6 +225,12 @@ test('PEA : versé, achats des relevés comptés, ligne crypto au cours en direc
 test('PEA : clé de cours, titre relié aux achats des relevés, parts et prix moyen, cours actualisé', async ({ page }) => {
   // Service de cours simulé (EODHD), interrogé depuis l'appareil avec la clé de l'utilisateur.
   let vinci = 110;
+  // Un cours par jour ouvré, de 55,24 € le 3 novembre à 120 € le 10 décembre.
+  const history: { date: string; close: number }[] = [];
+  for (let d = new Date('2026-11-03T12:00:00Z'); d <= new Date('2026-12-10T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) {
+    if (d.getUTCDay() % 6 !== 0) history.push({ date: d.toISOString().slice(0, 10), close: 0 });
+  }
+  history.forEach((h, i) => (h.close = Math.round((55.24 + ((120 - 55.24) * i) / (history.length - 1)) * 100) / 100));
   const cors = { 'access-control-allow-origin': '*' };
   await page.route('https://budget-cours.owen-padiolleau.workers.dev/api/**', (route) => {
     const url = new URL(route.request().url());
@@ -238,7 +244,7 @@ test('PEA : clé de cours, titre relié aux achats des relevés, parts et prix m
         ],
       });
     // Historique : cours de clôture du jour de l'achat lu dans le relevé (110,48 € le 3 novembre = 2 parts).
-    if (url.pathname.includes('/eod/')) return route.fulfill({ headers: cors, json: [{ date: '2026-11-03', close: 55.24 }] });
+    if (url.pathname.includes('/eod/')) return route.fulfill({ headers: cors, json: history });
     return route.fulfill({ headers: cors, json: { code: 'DG.PA', close: vinci } });
   });
   await onboard(page, ['Jean']);
@@ -278,6 +284,11 @@ test('PEA : clé de cours, titre relié aux achats des relevés, parts et prix m
   await expect(dlg.getByText('55,46 €')).toBeVisible();
   await expect(dlg.getByText('240,00 €').first()).toBeVisible();
   await expect(dlg.getByText('+129,08 €').first()).toBeVisible();
+  // Courbe de la valeur face à l'investi, et cours de la ligne sur l'année.
+  await expect(dlg.getByRole('region', { name: 'Évolution de tes lignes' })).toBeVisible();
+  await expect(dlg.getByRole('img', { name: /Valeur de 110,48 € à 240,00 €, pour 110,92 € investis/ })).toBeVisible();
+  await expect(dlg.getByRole('img', { name: /Cours de Vinci sur un an/ })).toBeVisible();
+  await dlg.getByRole('radio', { name: '1M' }).click();
   await dlg.getByRole('button', { name: /Achats \(1\)/ }).click();
   await expect(dlg.getByRole('list', { name: 'Achats : Vinci' })).toContainText('≈ 2 parts à 55,24 €');
 
