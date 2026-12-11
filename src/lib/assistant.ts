@@ -1,6 +1,6 @@
 /**
- * Assistant (Claude, avec recherche web) via le relais Cloudflare (relay/cours-worker.js, route /chat).
- * La clé Anthropic est un secret du relais ; l'app n'envoie qu'un code d'accès, gardé sur l'appareil.
+ * Assistant gratuit via le relais Cloudflare (relay/cours-worker.js, route /chat) : actualités de Google Actualités
+ * résumées par un modèle ouvert (Workers AI, quota gratuit). L'app n'envoie qu'un code d'accès, gardé sur l'appareil.
  * La conversation reste sur l'appareil, le temps de la session.
  */
 const CHAT_URL = 'https://budget-cours.owen-padiolleau.workers.dev/chat';
