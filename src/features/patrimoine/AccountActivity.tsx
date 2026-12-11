@@ -6,6 +6,7 @@ import {
   historyByMonth,
   investedByLine,
   isPortfolio,
+  lineKey,
   netDeposit,
   type Account,
   type AccountOpKind,
@@ -29,21 +30,27 @@ export function AccountActivity({
   account,
   onImport,
   onAddLine,
+  part = 'all',
 }: {
   account: Account;
   onImport: () => void;
   onAddLine: (line: LineInvestment) => void;
+  /** Page PEA en onglets : « lines » = achats pas encore suivis, « history » = mois et historique. */
+  part?: 'all' | 'lines' | 'history';
 }) {
   const months = historyByMonth(account);
   const [showAll, setShowAll] = useState(false);
   const last = months[0];
   const flows = last ? accountFlows(account, last.month) : null;
-  const known = new Set((account.holdings ?? []).map((h) => h.name.toLowerCase()));
-  const lines = isPortfolio(account) ? investedByLine(account) : [];
+  const known = new Set((account.holdings ?? []).map((h) => lineKey(h.opLabel ?? h.name)));
+  const all = isPortfolio(account) && part !== 'history' ? investedByLine(account) : [];
+  // Dans l'onglet Lignes, les titres déjà suivis ont leur carte : on ne garde que les achats à suivre.
+  const lines = part === 'lines' ? all.filter((l) => !known.has(lineKey(l.name)) && l.invested > 0) : all;
+  const history = part !== 'lines';
 
   return (
     <>
-      {flows && last && (
+      {history && flows && last && (
         <section className="flex flex-col gap-2">
           <h3 className="text-[15px] font-extrabold">En {monthName(last.month)}</h3>
           <div className="grid grid-cols-2 gap-2">
@@ -66,7 +73,7 @@ export function AccountActivity({
 
       {lines.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-[15px] font-extrabold">Investi par ligne</h3>
+          <h3 className="text-[15px] font-extrabold">{part === 'lines' ? 'Achats pas encore suivis' : 'Investi par ligne'}</h3>
           <p className="-mt-1 text-[12px] text-muted">D'après tes relevés (achats, frais compris). Le relevé espèces ne donne pas le nombre de titres.</p>
           <ul className="flex flex-col gap-1.5">
             {lines.map((l) => (
@@ -79,7 +86,7 @@ export function AccountActivity({
                 </span>
                 <span className="flex flex-col items-end gap-0.5">
                   <span className="tabular text-[14px] font-extrabold">{formatEUR(l.invested)}</span>
-                  {!known.has(l.name.toLowerCase()) && (
+                  {!known.has(lineKey(l.name)) && (
                     <button type="button" onClick={() => onAddLine(l)} className="press text-[11px] font-bold text-accent">
                       + Suivre sa valeur
                     </button>
@@ -91,15 +98,15 @@ export function AccountActivity({
         </section>
       )}
 
-      <button
+      {history && <button
         type="button"
         onClick={onImport}
         className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line text-[14px] font-bold"
       >
         <FileUp size={18} aria-hidden="true" /> Importer un relevé de ce compte
-      </button>
+      </button>}
 
-      {months.length > 0 && (
+      {history && months.length > 0 && (
         <section className="flex flex-col gap-2">
           <h3 className="text-[15px] font-extrabold">Historique</h3>
           {(showAll ? months : months.slice(0, 2)).map((m) => (

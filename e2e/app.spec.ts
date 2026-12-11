@@ -218,6 +218,7 @@ test('PEA : versé, achats des relevés comptés, ligne crypto au cours en direc
   await expect(dlg.getByRole('button', { name: /Total versé/ })).toContainText('300 €');
   await expect(dlg.getByText('300,00 €').first()).toBeVisible();
 
+  await dlg.getByRole('radio', { name: 'Lignes' }).click();
   await dlg.getByRole('button', { name: /Ajouter une action, un ETF/ }).click();
   await dlg.getByLabel('Nom').fill('Bitcoin');
   await expect(dlg.getByRole('radio', { name: 'Crypto' })).toHaveAttribute('aria-checked', 'true');
@@ -273,6 +274,11 @@ test('PEA : clé de cours, titre relié aux achats des relevés, parts et prix m
   const dlg = sheet(page);
 
   vinci = 120;
+  // Page en onglets : Vue d'ensemble, Lignes, Historique.
+  await dlg.getByRole('radio', { name: 'Historique' }).click();
+  await expect(dlg.getByRole('heading', { name: 'Historique' })).toBeVisible();
+  await dlg.getByRole('radio', { name: 'Lignes' }).click();
+  await expect(dlg.getByRole('heading', { name: 'Achats pas encore suivis' })).toBeVisible();
   await dlg.getByRole('button', { name: /Ajouter une action, un ETF/ }).click();
   await dlg.getByLabel('Nom').fill('Vinci');
   await dlg.getByRole('radio', { name: 'Action' }).click();
@@ -292,11 +298,14 @@ test('PEA : clé de cours, titre relié aux achats des relevés, parts et prix m
   await expect(dlg.getByText('55,46 €')).toBeVisible();
   await expect(dlg.getByText('240,00 €').first()).toBeVisible();
   await expect(dlg.getByText('+129,08 €').first()).toBeVisible();
+  await expect(dlg.getByRole('heading', { name: 'Achats pas encore suivis' })).toHaveCount(0);
+  await expect(dlg.getByRole('img', { name: /Cours de Vinci sur un an/ })).toBeVisible();
   // Courbe de la valeur face à l'investi, et cours de la ligne sur l'année.
+  await dlg.getByRole('radio', { name: 'Résumé' }).click();
   await expect(dlg.getByRole('region', { name: 'Évolution de tes lignes' })).toBeVisible();
   await expect(dlg.getByRole('img', { name: /Valeur de 110,48 € à 240,00 €, pour 110,92 € investis/ })).toBeVisible();
-  await expect(dlg.getByRole('img', { name: /Cours de Vinci sur un an/ })).toBeVisible();
   await dlg.getByRole('radio', { name: '1M' }).click();
+  await dlg.getByRole('radio', { name: 'Lignes' }).click();
   await dlg.getByRole('button', { name: /Achats \(1\)/ }).click();
   await expect(dlg.getByRole('list', { name: 'Achats : Vinci' })).toContainText('≈ 2 parts à 55,24 €');
 
@@ -319,6 +328,38 @@ test('analyse : profil, répartition, conseils et projection', async ({ page }) 
   await page.getByLabel('Versement par mois, en euros').fill('200');
   await page.getByRole('radio', { name: '20 ans' }).click();
   await expect(page.getByText(/Dont 56\s425\s€ versés/)).toBeVisible();
+});
+
+test('assistant : code d’accès, question suggérée, réponse avec sources', async ({ page }) => {
+  const asked: { code: string | null; body: { messages: { role: string; text: string }[]; context: string } }[] = [];
+  await page.route('https://budget-cours.owen-padiolleau.workers.dev/chat', async (route) => {
+    const req = route.request();
+    asked.push({ code: req.headers()['x-chat-code'] ?? null, body: req.postDataJSON() });
+    await route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { text: 'L’ETF a **monté de 2 %** cette semaine.\n- Grâce à la tech', sources: [{ url: 'https://exemple.test/actu', title: 'Actu marchés' }] },
+    });
+  });
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
+  await tab(page, 'Analyse').click();
+  await page.getByRole('radio', { name: 'Assistant' }).click();
+  await page.getByLabel('Code d’accès').fill('code-test');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByRole('list', { name: 'Suggestions' }).getByRole('button', { name: 'Quoi de neuf sur ETF MSCI World ?' }).click();
+  const chat = page.getByRole('region', { name: 'Assistant' });
+  await expect(chat.getByText('monté de 2 %')).toBeVisible();
+  await expect(chat.getByRole('link', { name: 'Actu marchés' })).toHaveAttribute('href', 'https://exemple.test/actu');
+  expect(asked[0]?.code).toBe('code-test');
+  expect(asked[0]?.body.context).toContain('ETF MSCI World');
+  // Sans partage du portefeuille, seul le texte de la conversation part.
+  await chat.getByLabel('Partager le résumé de mon portefeuille').uncheck();
+  await chat.getByLabel('Ta question').fill('Et le Bitcoin ?');
+  await chat.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(chat.getByText('Et le Bitcoin ?')).toBeVisible();
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1]?.body.context).toBe('');
+  expect(asked[1]?.body.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
 });
 
 test('lancement : animation du logo, puis l’écran suivant ; un toucher la passe', async ({ page }) => {
@@ -519,6 +560,10 @@ test(`aucun problème grave sur les écrans principaux (${theme === 'dark' ? 'so
     await page.waitForTimeout(400);
     await check(t);
   }
+  await tab(page, 'Analyse').click();
+  await page.getByRole('radio', { name: 'Assistant' }).click();
+  await page.waitForTimeout(400);
+  await check('assistant');
   await plus(page).click();
   await page.waitForTimeout(400);
   await check('menu +');

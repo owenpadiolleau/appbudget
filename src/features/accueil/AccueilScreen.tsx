@@ -82,7 +82,7 @@ export function AccueilScreen({ data, onNavigate, onAdd, onImport, onOpenTx, onO
   const vsPrev = prevPartial ? null : pctChange(s.expenses, inProgress ? sameDayBefore : before.expenses);
   const trend = monthlyTrend(transactions, month >= addMonths(now, -5) ? now : addMonths(month, 2), 6);
   const changes = categoryChanges(transactions, month).filter((c) => c.amount > 0);
-  const top = changes.slice(0, 5);
+  const top = changes.slice(0, 3);
   const notable = notableChanges(changes);
   const biggest = largestExpenses(transactions, month, 3);
 
