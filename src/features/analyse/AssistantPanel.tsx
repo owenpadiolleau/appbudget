@@ -69,8 +69,8 @@ export function AssistantPanel({ context, suggestions }: Props) {
         </span>
         <h2 className="text-[17px] font-extrabold">Activer l’assistant</h2>
         <p className="text-[13px] text-muted">
-          L’assistant suit l’actualité des marchés et répond à tes questions sur tes placements. Il fonctionne avec le code d’accès choisi par la
-          personne qui a installé le relais.
+          L’assistant lit l’actualité des marchés et répond à tes questions sur tes placements, gratuitement. Il fonctionne avec le code d’accès choisi
+          par la personne qui a installé le relais.
         </p>
         <form
           className="flex flex-col gap-2"
@@ -235,7 +235,7 @@ export function AssistantPanel({ context, suggestions }: Props) {
         </span>
       </div>
       <p className="px-1 text-[11px] leading-snug text-muted">
-        Réponses générées par une IA (Claude) à partir de sources web : elles peuvent contenir des erreurs. Ce ne sont pas des conseils en
+        Réponses d’une IA gratuite (Gemma, sur Cloudflare) à partir des titres de Google Actualités : elles peuvent contenir des erreurs, vérifie les sources. Ce ne sont pas des conseils en
         investissement personnalisés. Le résumé partagé contient tes montants et tes titres, jamais ton nom ni tes numéros de compte.
       </p>
     </section>
