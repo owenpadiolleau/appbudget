@@ -9,7 +9,6 @@ import {
   budgetHabits,
   currentMonth,
   investorProfile,
-  portfolioContext,
   projectValue,
   SLICE_LABEL,
   type AdviceTone,
@@ -18,7 +17,6 @@ import {
 } from '../../lib/finance';
 import { formatEURRound, formatPct, formatSigned } from '../../lib/format';
 import type { AppData } from '../../store/types';
-import { AssistantPanel } from './AssistantPanel';
 
 interface Props {
   data: AppData;
@@ -52,13 +50,6 @@ export function AnalyseScreen({ data, onPatrimoine, onImport }: Props) {
   const profile = investorProfile(data.accounts, data.transactions, now);
   const habits = budgetHabits(data.transactions, profile.precaution, now);
   const advice = adviceFor(data.accounts, profile, habits, today());
-  const [view, setView] = useState<'analyse' | 'assistant'>('analyse');
-  const top = [...new Set(profile.lines.map((l) => l.name))].slice(0, 2);
-  const suggestions = [
-    ...top.map((n) => `Quoi de neuf sur ${n} ?`),
-    'Qu’est-ce qui fait bouger les marchés cette semaine ?',
-    top.length ? 'Mon portefeuille est-il assez diversifié ?' : 'Par où commencer pour investir chaque mois ?',
-  ];
 
   return (
     <div className="stagger flex flex-col gap-3.5">
@@ -66,23 +57,7 @@ export function AnalyseScreen({ data, onPatrimoine, onImport }: Props) {
         <p className="text-[13px] font-medium text-muted">Comment tu épargnes et investis</p>
         <h1 className="mt-0.5 text-[24px] font-extrabold tracking-tight">Analyse</h1>
       </header>
-      <div className="rise lg:max-w-sm">
-        <Segmented
-          options={[
-            { id: 'analyse', label: 'Mon analyse' },
-            { id: 'assistant', label: 'Assistant' },
-          ]}
-          value={view}
-          onChange={setView}
-          label="Partie de l’analyse"
-        />
-      </div>
-
-      {view === 'assistant' ? (
-        <div className="lg:max-w-2xl">
-          <AssistantPanel context={portfolioContext(data.accounts, profile, habits)} suggestions={suggestions} />
-        </div>
-      ) : profile.total === 0 ? (
+      {profile.total === 0 ? (
         <Card className="rise flex flex-col items-center gap-3 p-6 text-center">
           <span className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-muted">
             <Wallet size={22} aria-hidden="true" />

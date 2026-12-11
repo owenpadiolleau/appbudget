@@ -4,7 +4,7 @@ import { accountGain, accountValue, holdingValue, isPortfolio } from './accounts
 import { sum, round2 } from './money';
 import { addMonths, monthOf } from './months';
 import { ownerShare } from './networth';
-import { ASSET_LABEL, assetKind, portfolioSummary } from './portfolio';
+import { assetKind, portfolioSummary } from './portfolio';
 import { averageExpenses, monthlyTrend } from './review';
 import type { Account, AssetKind, Month, Transaction } from './types';
 
@@ -440,33 +440,3 @@ export function projectValue(start: number, monthly: number, annualRate: number,
 }
 
 
-/**
- * Résumé du portefeuille envoyé à l'assistant (seulement si la personne l'accepte) :
- * des montants et des noms de titres, jamais de nom de personne ni de numéro de compte.
- */
-export function portfolioContext(accounts: readonly Account[], profile: InvestorProfile, habits: BudgetHabits): string {
-  const lines: string[] = [];
-  lines.push(`Profil : ${profile.title}${profile.tags.length ? ` (${profile.tags.join(', ')})` : ''}.`);
-  lines.push(`Épargne totale : ${eur(profile.total)}, dont ${eur(profile.precaution)} d'épargne de précaution et ${eur(profile.invested)} placés.`);
-  if (profile.allocation.length) {
-    lines.push(`Répartition : ${profile.allocation.map((s) => `${SLICE_LABEL[s.kind]} ${pct(s.share)}`).join(', ')}.`);
-  }
-  if (profile.spanMonths) {
-    lines.push(`Versements : ${eur(profile.monthlyAverage)} par mois en moyenne, ${profile.activeMonths} mois sur ${profile.spanMonths}.`);
-  }
-  if (profile.gain) lines.push(`Plus-value : ${profile.gain.amount >= 0 ? '+' : ''}${eur(profile.gain.amount)} (${pct(profile.gain.pct)}).`);
-  if (habits.savingsRate !== null) lines.push(`Taux d'épargne (6 derniers mois) : ${pct(habits.savingsRate)}.`);
-  if (habits.safetyMonths !== null) lines.push(`Épargne de secours : ${Math.floor(habits.safetyMonths)} mois de dépenses.`);
-  for (const { a, part } of mine(accounts)) {
-    if (!a.holdings?.length) continue;
-    lines.push(`Compte ${a.name}${part < 1 ? ' (joint, moitié comptée)' : ''} :`);
-    for (const h of a.holdings) {
-      const value = holdingValue(h);
-      const cost = h.quantity * h.costPrice;
-      const g = cost > 0 ? ` (${value >= cost ? '+' : ''}${pct(value / cost - 1)} vs prix d'achat)` : '';
-      lines.push(`- ${h.name}${h.ticker ? ` [${h.ticker}]` : ''}, ${ASSET_LABEL[assetKind(h)]} : ${eur(value)}${g}`);
-    }
-    if (a.cash) lines.push(`- Liquidités : ${eur(a.cash)}`);
-  }
-  return lines.join('\n');
-}

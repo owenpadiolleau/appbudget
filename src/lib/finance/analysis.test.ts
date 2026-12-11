@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adviceFor, budgetHabits, investDeposits, investorProfile, portfolioContext, projectValue } from './analysis';
+import { adviceFor, budgetHabits, investDeposits, investorProfile, projectValue } from './analysis';
 import type { Account, AccountOp, Transaction } from './types';
 
 const deposit = (date: string, amount: number): AccountOp => ({ id: `d${date}`, date, kind: 'deposit', amount, label: 'Virement' });
@@ -128,17 +128,5 @@ describe('projectValue', () => {
     // 1 000 € à 5 %/an pendant 10 ans : 1 628,89 €.
     expect(projectValue(1000, 0, 0.05, 10)).toBeCloseTo(1628.89, 1);
     expect(projectValue(0, 100, 0.05, 10)).toBeGreaterThan(12000);
-  });
-});
-
-describe('portfolioContext', () => {
-  it('résume le portefeuille sans donnée personnelle', () => {
-    const accounts = [pea({ holdings: [{ id: 'h', name: 'ETF Monde Test', ticker: 'CW8.PA', asset: 'etf', quantity: 10, costPrice: 100, price: 120 }], number: '12345678901' }), livret];
-    const p = investorProfile(accounts, [], '2026-12');
-    const text = portfolioContext(accounts, p, budgetHabits([], p.precaution, '2026-12'));
-    expect(text).toContain('Profil : Investisseur régulier');
-    expect(text).toContain('- ETF Monde Test [CW8.PA], ETF : 1 200 € (+20 % vs prix d\'achat)');
-    expect(text).toContain('- Liquidités : 50 €');
-    expect(text).not.toContain('12345678901');
   });
 });
