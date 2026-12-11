@@ -51,6 +51,13 @@ export interface Holding {
   coinId?: string;
   /** Symbole boursier d'une action ou d'un ETF (« DG.PA ») : cours différé automatique. */
   ticker?: string;
+  /** Libellé du titre dans les relevés (« IS.MSCI WLD SW.PEA UC.ETF EUR »), si différent du nom. */
+  opLabel?: string;
+  /**
+   * Nombre de parts saisi à la main (vrai nombre, vu dans l'appli de la banque).
+   * Sinon, pour une ligne reliée à des achats de relevés, il est estimé au cours de chaque jour d'achat.
+   */
+  manualQuantity?: boolean;
 }
 
 export type AssetKind = 'etf' | 'stock' | 'crypto';

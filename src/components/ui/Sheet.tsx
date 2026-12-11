@@ -1,14 +1,16 @@
-import { X } from 'lucide-react';
+import { ChevronLeft, X } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 
 interface Props {
   label: string;
   onClose: () => void;
   children: ReactNode;
+  /** Page plein écran (ex. le détail d'un PEA) au lieu d'un tiroir. */
+  page?: { back: string };
 }
 
 /** Feuille modale qui monte du bas : fond assombri, Échap ou toucher le fond pour fermer. */
-export function Sheet({ label, onClose, children }: Props) {
+export function Sheet({ label, onClose, children, page }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -21,6 +23,22 @@ export function Sheet({ label, onClose, children }: Props) {
       document.body.style.overflow = prev;
     };
   }, [onClose]);
+
+  if (page) {
+    return (
+      <div className="page-in fixed inset-0 z-50 overflow-y-auto bg-bg" role="dialog" aria-modal="true" aria-label={label}>
+        <div
+          className="mx-auto flex max-w-2xl flex-col gap-3 px-4 lg:px-8"
+          style={{ paddingTop: 'max(12px, env(safe-area-inset-top))', paddingBottom: 'max(32px, env(safe-area-inset-bottom))' }}
+        >
+          <button type="button" onClick={onClose} className="press -ml-2 flex min-h-11 items-center gap-0.5 self-start rounded-full px-2 text-[15px] font-bold text-muted">
+            <ChevronLeft size={20} aria-hidden="true" /> {page.back}
+          </button>
+          {children}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={label}>

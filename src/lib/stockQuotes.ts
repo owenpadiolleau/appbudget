@@ -122,3 +122,59 @@ export async function refreshQuotes(symbols: readonly string[], force = false): 
   localStorage.setItem(LAST, String(Date.now()));
   return { prices: parseQuotes(body) };
 }
+
+/** Lit la réponse « eod » d'EODHD : cours de clôture par jour. */
+export function parseHistory(body: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!Array.isArray(body)) return out;
+  for (const r of body as Record<string, unknown>[]) {
+    if (typeof r.date === 'string' && typeof r.close === 'number' && r.close > 0) out[r.date] = r.close;
+  }
+  return out;
+}
+
+const HIST = 'quotes-hist-';
+interface StoredHistory {
+  day: string;
+  closes: Record<string, number>;
+}
+
+/** Historique gardé sur l'appareil (cours de clôture de l'année écoulée). */
+export function cachedHistory(symbol: string): Record<string, number> {
+  try {
+    return (JSON.parse(localStorage.getItem(HIST + symbol.toUpperCase()) ?? 'null') as StoredHistory | null)?.closes ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Cours de clôture des 12 derniers mois (l'offre gratuite ne remonte pas plus loin), pour estimer les parts
+ * achetées chaque mois et tracer les courbes. Un seul appel par titre et par jour.
+ */
+export async function refreshHistory(symbols: readonly string[], now = new Date()): Promise<Record<string, Record<string, number>>> {
+  const key = getQuotesKey();
+  const out: Record<string, Record<string, number>> = {};
+  for (const raw of symbols) {
+    const symbol = raw.toUpperCase();
+    let stored: StoredHistory | null = null;
+    try {
+      stored = JSON.parse(localStorage.getItem(HIST + symbol) ?? 'null') as StoredHistory | null;
+    } catch {
+      stored = null;
+    }
+    out[symbol] = stored?.closes ?? {};
+    if (!key || stored?.day === today(now) || quotesLeft(now) < 1) continue;
+    const from = new Date(now);
+    from.setUTCFullYear(from.getUTCFullYear() - 1);
+    try {
+      const closes = parseHistory(await get(`eod/${symbol}`, key, { from: from.toISOString().slice(0, 10), period: 'd' }));
+      spend(1, now);
+      out[symbol] = { ...out[symbol], ...closes };
+      localStorage.setItem(HIST + symbol, JSON.stringify({ day: today(now), closes: out[symbol] } satisfies StoredHistory));
+    } catch {
+      // Hors ligne ou relais pas encore à jour : on garde l'historique connu.
+    }
+  }
+  return out;
+}
