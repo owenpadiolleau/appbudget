@@ -297,6 +297,40 @@ test('lancement : animation du logo, puis l’écran suivant ; un toucher la pas
   await expect(page.getByRole('button', { name: /C'est parti/ })).toBeVisible();
 });
 
+test('lancement : l’écran révélé ne se recrée pas à la fin de l’animation (pas de double affichage)', async ({ page, context }) => {
+  // Marque un élément pendant l'ouverture en cercle, puis vérifie que c'est toujours le même après.
+  const sameAfterLaunch = async (p: Page, name: RegExp) => {
+    const target = p.getByRole('button', { name }).first();
+    await expect(p.locator('.splash')).toBeVisible();
+    await target.waitFor({ state: 'attached' });
+    await target.evaluate((el) => el.setAttribute('data-avant', '1'));
+    await expect(p.locator('.splash')).toHaveCount(0, { timeout: 3000 });
+    await expect(target).toHaveAttribute('data-avant', '1');
+  };
+
+  // Premier lancement : écran de bienvenue.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('./');
+  await sameAfterLaunch(page, /C'est parti/);
+
+  // Avec un code : l'écran de verrouillage.
+  await page.getByRole('button', { name: /C'est parti/ }).click();
+  await page.getByLabel('Ton prénom').fill('Jean');
+  await page.getByRole('button', { name: /Continuer/ }).click();
+  await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
+  await tab(page, 'Réglages').click();
+  await page.getByRole('button', { name: 'Activer un code' }).click();
+  await page.getByLabel('Code', { exact: true }).fill('2580');
+  await page.getByLabel('Confirme le code').fill('2580');
+  await page.getByRole('button', { name: 'Enregistrer le code' }).click();
+  const again = await context.newPage();
+  await again.emulateMedia({ reducedMotion: 'no-preference' });
+  await again.goto('./');
+  await sameAfterLaunch(again, /^5$/);
+  for (const k of '2580') await again.getByRole('button', { name: k, exact: true }).click();
+  await expect(tab(again, 'Budget')).toBeVisible();
+});
+
 test('saisie rapide : dépense puis revenu, avec annulation', async ({ page }) => {
   await onboard(page, ['Jean']);
   await page.getByRole('button', { name: /Tout saisir à la main/ }).click();
