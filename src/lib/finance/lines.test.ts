@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeOn, lineStats, portfolioLines, syncLines } from './lines';
+import { closeOn, lineStats, portfolioLines, portfolioSeries, syncLines } from './lines';
 import type { Account, Holding } from './types';
 
 const etf: Holding = { id: 'h1', name: 'ETF Monde', opLabel: 'IS.MSCI WORLD ETF', quantity: 1, costPrice: 100, price: 110, ticker: 'WLD.PA' };
@@ -63,5 +63,19 @@ describe('lignes de PEA', () => {
     const solo: Holding = { id: 'h2', name: 'Bitcoin', quantity: 0.01, costPrice: 50000, price: 80000 };
     const both = { ...synced, holdings: [...synced.holdings!, solo] };
     expect(portfolioLines(both)).toEqual({ cost: 1001.5, value: 1295, gain: 293.5 });
+  });
+
+  it('trace la valeur jour par jour depuis le premier achat, face à l’investi', () => {
+    const a = pea([etf]);
+    const { points, lines } = portfolioSeries(a, { 'WLD.PA': { '2026-09-30': 90, ...closes, '2026-11-02': 130 } });
+    expect(lines).toEqual(['ETF Monde']);
+    expect(points).toEqual([
+      { date: '2026-10-01', value: 200, invested: 200 },
+      { date: '2026-10-30', value: 240, invested: 200 },
+      { date: '2026-11-02', value: 585, invested: 501.5 },
+    ]);
+    expect(portfolioSeries(a, {}).points).toEqual([]);
+    // Cours actuel (110 €) en dernier point.
+    expect(portfolioSeries(a, { 'WLD.PA': closes }, '2026-12-11').points.at(-1)).toEqual({ date: '2026-12-11', value: 495, invested: 501.5 });
   });
 });

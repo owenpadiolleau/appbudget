@@ -134,6 +134,19 @@ export function parseHistory(body: unknown): Record<string, number> {
 }
 
 const HIST = 'quotes-hist-';
+
+// Les courbes se redessinent quand un historique arrive.
+let historyVersion = 0;
+const historyListeners = new Set<() => void>();
+export const getHistoryVersion = (): number => historyVersion;
+export function subscribeHistory(listener: () => void): () => void {
+  historyListeners.add(listener);
+  return () => historyListeners.delete(listener);
+}
+function historyChanged(): void {
+  historyVersion++;
+  historyListeners.forEach((l) => l());
+}
 interface StoredHistory {
   day: string;
   closes: Record<string, number>;
@@ -172,6 +185,7 @@ export async function refreshHistory(symbols: readonly string[], now = new Date(
       spend(1, now);
       out[symbol] = { ...out[symbol], ...closes };
       localStorage.setItem(HIST + symbol, JSON.stringify({ day: today(now), closes: out[symbol] } satisfies StoredHistory));
+      historyChanged();
     } catch {
       // Hors ligne ou relais pas encore à jour : on garde l'historique connu.
     }

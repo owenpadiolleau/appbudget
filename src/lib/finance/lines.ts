@@ -98,3 +98,54 @@ export function portfolioLines(account: Account): { cost: number; value: number;
   const value = sum(stats.map((s) => s.value));
   return { cost, value, gain: sum([value, -cost]) };
 }
+
+export interface SeriesPoint {
+  date: string;
+  /** Valeur des lignes ce jour-là (parts détenues × cours de clôture). */
+  value: number;
+  /** Argent investi dans ces lignes jusqu'à ce jour (achats − ventes + frais). */
+  invested: number;
+}
+
+/**
+ * Valeur jour par jour des lignes reliées aux relevés et dont on a l'historique des cours,
+ * comparée à l'argent investi. Une ligne dont un achat n'a pas de cours connu est laissée de côté.
+ */
+export function portfolioSeries(
+  account: Account,
+  closesBySymbol: Readonly<Record<string, Closes>>,
+  /** Jour du cours actuel : ajouté en dernier point s'il est plus récent que la dernière clôture. */
+  today?: string,
+): { points: SeriesPoint[]; lines: string[] } {
+  const tracked = (account.holdings ?? []).flatMap((h) => {
+    const closes = h.ticker ? closesBySymbol[h.ticker.toUpperCase()] : undefined;
+    if (!closes) return [];
+    const stats = lineStats(account, h, closes);
+    if (stats.invested <= 0 || !stats.estimatedUnits) return [];
+    // Parts saisies à la main : on garde le rythme des achats, mis à l'échelle du vrai nombre.
+    const scale = h.manualQuantity ? h.quantity / stats.estimatedUnits : 1;
+    const ops = lineOps(account, h).map((o) => ({ date: o.date, cash: o.kind === 'sell' ? -o.amount : o.amount }));
+    return [{ name: h.name, closes, buys: stats.buys, scale, ops, price: h.price }];
+  });
+  if (tracked.length === 0) return { points: [], lines: [] };
+  const start = tracked.map((t) => t.buys.at(-1)!.date).sort()[0]!;
+  const days = [...new Set(tracked.flatMap((t) => Object.keys(t.closes)))].filter((d) => d >= start).sort();
+  const points = days.map((date) => {
+    const value = sum(
+      tracked.map((t) => {
+        const units = t.buys.filter((b) => b.date <= date).reduce((a, b) => a + (b.units ?? 0), 0) * t.scale;
+        const price = closeOn(t.closes, date);
+        return price ? units * price : 0;
+      }),
+    );
+    const invested = sum(tracked.flatMap((t) => t.ops.filter((o) => o.date <= date).map((o) => o.cash)));
+    return { date, value, invested };
+  });
+  const last = points.at(-1);
+  if (today && last && today > last.date) {
+    const value = sum(tracked.map((t) => t.buys.reduce((a, b) => a + (b.units ?? 0), 0) * t.scale * t.price));
+    const invested = sum(tracked.flatMap((t) => t.ops.filter((o) => o.date <= today).map((o) => o.cash)));
+    points.push({ date: today, value, invested });
+  }
+  return { points, lines: tracked.map((t) => t.name) };
+}
