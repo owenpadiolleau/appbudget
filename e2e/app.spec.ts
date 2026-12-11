@@ -9,7 +9,15 @@ const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024;
 const plus = (page: Page) =>
   isDesktop(page) ? page.locator('aside').getByRole('button', { name: 'Ajouter' }) : page.locator('nav').getByRole('button', { name: 'Ajouter' });
 const tab = (page: Page, name: string) =>
-  isDesktop(page) ? page.locator('aside nav').getByRole('button', { name }) : page.locator('nav').getByRole('button', { name });
+  isDesktop(page)
+    ? page.locator('aside nav').getByRole('button', { name })
+    : page.locator('nav').getByRole('button', { name });
+/** Sur téléphone, les Réglages s'ouvrent par la roue de l'accueil ; sur ordi, par la barre latérale. */
+const openSettings = async (page: Page) => {
+  if (isDesktop(page)) return tab(page, 'Réglages').click();
+  await tab(page, 'Accueil').click();
+  await page.getByRole('button', { name: 'Réglages', exact: true }).click();
+};
 const sheet = (page: Page) => page.getByRole('dialog');
 
 test.beforeEach(async ({ page }) => {
@@ -251,7 +259,7 @@ test('PEA : clé de cours, titre relié aux achats des relevés, parts et prix m
   await page.getByRole('button', { name: /Tout saisir à la main/ }).click();
   await page.getByRole('button', { name: "C'est parti" }).click();
 
-  await tab(page, 'Réglages').click();
+  await openSettings(page);
   await page.getByLabel('Clé EODHD').fill('demo-key-123');
   await page.getByRole('button', { name: /Enregistrer et tester ma clé/ }).click();
   await expect(page.getByText('Ça marche : Vinci cote 110,00 €')).toBeVisible();
@@ -298,6 +306,21 @@ test('PEA : clé de cours, titre relié aux achats des relevés, parts et prix m
   await expect(dlg.getByText('250,00 €').first()).toBeVisible();
 });
 
+test('analyse : profil, répartition, conseils et projection', async ({ page }) => {
+  await onboard(page, ['Jean']);
+  await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
+  await tab(page, 'Analyse').click();
+  await expect(page.getByRole('heading', { name: 'Analyse' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ton profil' })).toContainText('Surtout des ETF');
+  await expect(page.getByRole('img', { name: /ETF .*Épargne de précaution/ })).toBeVisible();
+  await expect(page.getByText('Ta plus grosse ligne')).toContainText('ETF MSCI World');
+  await expect(page.getByRole('region', { name: 'Conseils' })).toContainText('Ton matelas de sécurité est solide');
+  // 8 425 € placés + 200 €/mois pendant 20 ans.
+  await page.getByLabel('Versement par mois, en euros').fill('200');
+  await page.getByRole('radio', { name: '20 ans' }).click();
+  await expect(page.getByText(/Dont 56\s425\s€ versés/)).toBeVisible();
+});
+
 test('lancement : animation du logo, puis l’écran suivant ; un toucher la passe', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('./');
@@ -338,7 +361,7 @@ test('lancement : l’écran révélé ne se recrée pas à la fin de l’animat
   await page.getByLabel('Ton prénom').fill('Jean');
   await page.getByRole('button', { name: /Continuer/ }).click();
   await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
-  await tab(page, 'Réglages').click();
+  await openSettings(page);
   await page.getByRole('button', { name: 'Activer un code' }).click();
   await page.getByLabel('Code', { exact: true }).fill('2580');
   await page.getByLabel('Confirme le code').fill('2580');
@@ -380,7 +403,7 @@ test('sauvegarde chiffrée puis tout récupérer sur un nouveau téléphone', as
   await page.getByRole('button', { name: /Importer mes relevés/ }).click();
   await importCourant(page);
 
-  await tab(page, 'Réglages').click();
+  await openSettings(page);
   await page.getByRole('button', { name: 'Sauvegarder' }).click();
   await page.getByLabel('Mot de passe', { exact: true }).fill('secret123');
   await page.getByLabel('Confirme le mot de passe').fill('secret123');
@@ -411,7 +434,7 @@ test('sauvegarde chiffrée puis tout récupérer sur un nouveau téléphone', as
 test('repartir de zéro ramène à l’écran de bienvenue', async ({ page }) => {
   await onboard(page, ['Jean', 'Alice']);
   await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
-  await tab(page, 'Réglages').click();
+  await openSettings(page);
   await page.getByRole('button', { name: /Repartir de zéro/ }).click();
   await page.getByRole('button', { name: 'Tout effacer' }).click();
   await expect(page.getByRole('heading', { name: /Ton argent/ })).toBeVisible();
@@ -441,7 +464,7 @@ test('mise en page adaptée à l’écran', async ({ page }) => {
 test('verrouillage : code à l’ouverture, puis empreinte / Face ID', async ({ page, context }) => {
   await onboard(page, ['Jean']);
   await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
-  await tab(page, 'Réglages').click();
+  await openSettings(page);
   await page.getByRole('button', { name: 'Activer un code' }).click();
   await page.getByLabel('Code', { exact: true }).fill('2580');
   await page.getByLabel('Confirme le code').fill('2580');
@@ -463,7 +486,7 @@ test('verrouillage : code à l’ouverture, puis empreinte / Face ID', async ({ 
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: { protocol: 'ctap2', transport: 'internal', hasUserVerification: true, isUserVerified: true, hasResidentKey: true, automaticPresenceSimulation: true },
   });
-  await tab(again, 'Réglages').click();
+  await openSettings(again);
   await again.getByRole('checkbox', { name: /Déverrouiller avec/ }).click();
   await expect(again.getByRole('checkbox', { name: /Déverrouiller avec/ })).toBeChecked();
   // Retour dans l'app plus tard : Face ID / empreinte suffit.
@@ -490,8 +513,9 @@ test(`aucun problème grave sur les écrans principaux (${theme === 'dark' ? 'so
   await check('bienvenue');
   await onboard(page, ['Jean']);
   await page.getByRole('button', { name: /Explorer avec des exemples/ }).click();
-  for (const t of ['Accueil', 'Budget', 'Patrimoine', 'Réglages']) {
-    await tab(page, t).click();
+  for (const t of ['Accueil', 'Budget', 'Patrimoine', 'Analyse', 'Réglages']) {
+    if (t === 'Réglages') await openSettings(page);
+    else await tab(page, t).click();
     await page.waitForTimeout(400);
     await check(t);
   }

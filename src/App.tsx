@@ -6,6 +6,7 @@ import { AccueilScreen } from './features/accueil/AccueilScreen';
 import { BudgetScreen } from './features/budget/BudgetScreen';
 import { TxDetailSheet } from './features/budget/TxDetailSheet';
 import { CompteScreen } from './features/compte/CompteScreen';
+import { AnalyseScreen } from './features/analyse/AnalyseScreen';
 import { ImportSheet } from './features/import/ImportSheet';
 import { Welcome } from './features/onboarding/Welcome';
 import { ProfileGate } from './features/onboarding/ProfileGate';
@@ -246,6 +247,7 @@ export function App() {
             onImport={() => setPanel({ kind: 'import' })}
           />
         )}
+        {tab === 'analyse' && <AnalyseScreen data={data} onPatrimoine={() => setTab('patrimoine')} onImport={() => setPanel({ kind: 'import' })} />}
         {tab === 'compte' && <CompteScreen onImport={() => setPanel({ kind: 'import' })} onProfiles={() => setPanel({ kind: 'profiles' })} />}
       </main>
 

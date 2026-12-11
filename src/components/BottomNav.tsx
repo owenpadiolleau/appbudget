@@ -1,11 +1,12 @@
-import { Home, PieChart, Plus, Settings, TrendingUp, type LucideIcon } from 'lucide-react';
+import { Home, PieChart, Plus, Settings, Sparkles, TrendingUp, type LucideIcon } from 'lucide-react';
 
-export type Tab = 'accueil' | 'budget' | 'patrimoine' | 'compte';
+export type Tab = 'accueil' | 'budget' | 'patrimoine' | 'analyse' | 'compte';
 
 export const ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'accueil', label: 'Accueil', icon: Home },
   { id: 'budget', label: 'Budget', icon: PieChart },
   { id: 'patrimoine', label: 'Patrimoine', icon: TrendingUp },
+  { id: 'analyse', label: 'Analyse', icon: Sparkles },
   { id: 'compte', label: 'Réglages', icon: Settings },
 ];
 
@@ -14,6 +15,9 @@ interface Props {
   onTab: (t: Tab) => void;
   onAdd: () => void;
 }
+
+/** Sur téléphone, les Réglages s'ouvrent depuis la roue de l'accueil : la barre garde 4 onglets autour du « + ». */
+const MOBILE = ITEMS.filter((i) => i.id !== 'compte');
 
 /** Barre d'onglets flottante avec le bouton « + » au centre. */
 export function BottomNav({ tab, onTab, onAdd }: Props) {
@@ -41,7 +45,7 @@ export function BottomNav({ tab, onTab, onAdd }: Props) {
       style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}
     >
       <div className="flex h-[68px] items-center justify-around rounded-3xl bg-surface shadow-float">
-        {ITEMS.slice(0, 2).map(item)}
+        {MOBILE.slice(0, 2).map(item)}
         <button
           type="button"
           onClick={onAdd}
@@ -50,7 +54,7 @@ export function BottomNav({ tab, onTab, onAdd }: Props) {
         >
           <Plus size={24} strokeWidth={2.6} aria-hidden="true" />
         </button>
-        {ITEMS.slice(2).map(item)}
+        {MOBILE.slice(2).map(item)}
       </div>
     </nav>
   );
